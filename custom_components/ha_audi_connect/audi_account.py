@@ -203,7 +203,10 @@ SERVICE_CREATE_CLIMATISATION_TIMER = "create_climatisation_timer"
 SERVICE_CREATE_CLIMATISATION_TIMER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_DEVICE_ID): _single_device_id,
-        vol.Required("time"): cv.string,
+        # The same shape the payload builder accepts: HH:MM, 00:00 to 23:59.
+        vol.Required("time"): vol.All(
+            cv.string, vol.Match(r"^\s*([01]?\d|2[0-3]):[0-5]\d\s*$")
+        ),
         vol.Required("days"): vol.All(cv.ensure_list, [vol.In(_WEEKDAYS)]),
         vol.Optional("repeat", default=True): cv.boolean,
         vol.Optional("enabled", default=True): cv.boolean,

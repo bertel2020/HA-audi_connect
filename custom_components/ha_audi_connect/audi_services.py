@@ -1713,6 +1713,8 @@ class AudiService(AudiAuthMixin):
         self, vin: str, activate: bool, duration: int | None = None
     ) -> None:
         if activate:
+            if not self._spin:
+                raise ValueError("An Audi S-PIN is required to start the pre-heater")
             if not duration:
                 duration = 30
             data = {

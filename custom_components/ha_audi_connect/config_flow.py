@@ -95,6 +95,12 @@ def _parse_auth0_callback(callback_url: str, expected_state: str) -> str:
     return code
 
 
+# The S-PIN is four digits (or left empty). Shown masked, since it unlocks the car.
+_SPIN_VALIDATOR = vol.All(
+    TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+    vol.Any("", vol.Match(r"^\d{4}$")),
+)
+
 class AudiConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 3
 
@@ -140,7 +146,7 @@ class AudiConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_SPIN): str,
+                    vol.Optional(CONF_SPIN): _SPIN_VALIDATOR,
                     vol.Required(CONF_REGION, default="1"): SelectSelector(
                         SelectSelectorConfig(
                             options=[
@@ -429,7 +435,7 @@ class AudiConfigFlow(ConfigFlow, domain=DOMAIN):
                         # .get() never applies. Coerce it, or the str validator
                         # rejects the default with "expected str".
                         default=reconfigure_entry.data.get(CONF_SPIN) or "",
-                    ): str,
+                    ): _SPIN_VALIDATOR,
                     vol.Required(
                         CONF_REGION, default=current_region_key
                     ): SelectSelector(
