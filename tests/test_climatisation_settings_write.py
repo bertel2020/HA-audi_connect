@@ -97,7 +97,7 @@ class Api:
     def use_token(self, *_):
         pass
 
-    async def get(self, url):
+    async def get(self, url, **kwargs):
         self.calls.append(("GET", url, None))
         return {"climatisation": {"climatisationSettings": {"value": self.current}}}
 

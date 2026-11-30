@@ -16,7 +16,7 @@ class API:
     def use_token(self, token):
         pass
 
-    async def get(self, url):
+    async def get(self, url, **kwargs):
         self.urls.append(url)
         return {}
 

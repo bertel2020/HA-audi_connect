@@ -419,8 +419,9 @@ class AudiAuthMixin:
         stores the client id, token endpoint, AZS/mbboauth base URLs and the
         device-authorization endpoint on the instance.
         """
-        self._api.use_token(None)
-        self._api.set_xclient_id(None)
+        # Only this object's own copy is cleared. The API object's shared token
+        # and X-Client-ID stay as they are until the new session replaces them: a
+        # poll or command running at the same time must not lose them mid-request.
         self.xclientId = None
 
         # get markets

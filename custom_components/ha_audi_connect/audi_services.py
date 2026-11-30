@@ -131,11 +131,11 @@ class AudiService(AudiAuthMixin):
         await self.check_bff_request_succeeded(vin, request_id)
 
     async def request_current_vehicle_data(self, vin: str):
-        self._api.use_token(self._bearer_token_json)
         data = await self._api.post(
             self._get_cariad_url_for_vin(vin, "vehiclewakeup"),
             data=None,
             use_json=False,
+            token=self._bearer_token_json,
         )
 
         request_id = data.get("data", {}).get("requestID")
@@ -145,9 +145,9 @@ class AudiService(AudiAuthMixin):
         return request_id
 
     async def get_preheater(self, vin: str):
-        self._api.use_token(self.vwToken)
         return await self._api.get(
-            f"{await self._get_home_region(vin.upper())}/fs-car/bs/rs/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/status"
+            f"{await self._get_home_region(vin.upper())}/fs-car/bs/rs/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/status",
+            token=self.vwToken,
         )
 
     async def probe_known_read_only_paths(
@@ -184,11 +184,11 @@ class AudiService(AudiAuthMixin):
             if known is not None
             else select_jobs()
         )
-        self._api.use_token(self._bearer_token_json)
         data = await self._api.get(
             self._get_cariad_url_for_vin(
                 vin, "selectivestatus?jobs={jobs}", jobs=",".join(jobs)
-            )
+            ),
+            token=self._bearer_token_json,
         )
         snapshot = capability_snapshot(data)
         if snapshot is not None:
@@ -219,7 +219,6 @@ class AudiService(AudiAuthMixin):
         Trip data lives beside the vehicle URL, not below it
         (/vehicle/v1/trips/{vin}/...), so "trips/..." selects that root.
         """
-        self._api.use_token(self._bearer_token_json)
         if path_and_query.startswith("trips/"):
             url = self._get_cariad_url(
                 "/vehicle/v1/trips/{vin}/" + path_and_query[len("trips/") :],
@@ -234,7 +233,7 @@ class AudiService(AudiAuthMixin):
             )
         else:
             url = self._get_cariad_url_for_vin(vin, path_and_query)
-        return await self._api.get(url)
+        return await self._api.get(url, token=self._bearer_token_json)
 
     def _bs_url(self, vin: str, path: str) -> str:
         """URL of a "bs/<service>/<version>/<rest>" route of the myAudi app.
@@ -255,32 +254,34 @@ class AudiService(AudiAuthMixin):
         return f"{base}/audi/{self._country.upper()}/vehicles/{vin.upper()}/{rest}"
 
     async def get_climater(self, vin: str):
-        self._api.use_token(self.vwToken)
         return await self._api.get(
-            f"{await self._get_home_region(vin.upper())}/fs-car/bs/climatisation/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/climater"
+            f"{await self._get_home_region(vin.upper())}/fs-car/bs/climatisation/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/climater",
+            token=self.vwToken,
         )
 
     async def get_stored_position(self, vin: str):
-        self._api.use_token(self._bearer_token_json)
-        return await self._api.get(self._get_cariad_url_for_vin(vin, "parkingposition"))
+        return await self._api.get(
+            self._get_cariad_url_for_vin(vin, "parkingposition"),
+            token=self._bearer_token_json,
+        )
 
     async def get_operations_list(self, vin: str):
-        self._api.use_token(self.vwToken)
         return await self._api.get(
             "https://mal-1a.prd.ece.vwg-connect.com/api/rolesrights/operationlist/v3/vehicles/"
-            + vin.upper()
+            + vin.upper(),
+            token=self.vwToken,
         )
 
     async def get_timer(self, vin: str):
-        self._api.use_token(self.vwToken)
         return await self._api.get(
-            f"{await self._get_home_region(vin.upper())}/fs-car/bs/departuretimer/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/timer"
+            f"{await self._get_home_region(vin.upper())}/fs-car/bs/departuretimer/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/timer",
+            token=self.vwToken,
         )
 
     async def get_vehicles(self):
-        self._api.use_token(self.vwToken)
         return await self._api.get(
-            f"https://msg.volkswagen.de/fs-car/usermanagement/users/v1/{self._type}/{self._country}/vehicles"
+            f"https://msg.volkswagen.de/fs-car/usermanagement/users/v1/{self._type}/{self._country}/vehicles",
+            token=self.vwToken,
         )
 
     # The app's own read-only GraphQL questions about a vehicle (myAudi 5.9.0).
@@ -422,9 +423,9 @@ class AudiService(AudiAuthMixin):
         return response
 
     async def get_vehicle_data(self, vin: str):
-        self._api.use_token(self.vwToken)
         return await self._api.get(
-            f"{await self._get_home_region(vin.upper())}/fs-car/vehicleMgmt/vehicledata/v2/{self._type}/{self._country}/vehicles/{vin.upper()}/"
+            f"{await self._get_home_region(vin.upper())}/fs-car/vehicleMgmt/vehicledata/v2/{self._type}/{self._country}/vehicles/{vin.upper()}/",
+            token=self.vwToken,
         )
 
     async def get_capabilities(self, vin: str) -> dict[str, Any]:
@@ -434,9 +435,9 @@ class AudiService(AudiAuthMixin):
         separate call does: limits such as the lowest charge target the car
         accepts. Returns the capabilities keyed by id.
         """
-        self._api.use_token(self._bearer_token_json)
         response = await self._api.get(
-            self._get_cariad_url_for_vin(vin, "capabilities")
+            self._get_cariad_url_for_vin(vin, "capabilities"),
+            token=self._bearer_token_json,
         )
         found = response.get("capabilities") if isinstance(response, dict) else None
         return found if isinstance(found, dict) else {}
@@ -449,11 +450,11 @@ class AudiService(AudiAuthMixin):
         """
         if kind not in ("shortterm", "longterm"):
             raise ValueError(f"Unknown trip kind: {kind}")
-        self._api.use_token(self._bearer_token_json)
         response = await self._api.get(
             self._get_cariad_url(
                 "/vehicle/v1/trips/{vin}/{kind}/last", vin=vin.upper(), kind=kind
-            )
+            ),
+            token=self._bearer_token_json,
         )
         data = response.get("data") if isinstance(response, dict) else None
         return data if isinstance(data, dict) else {}
@@ -523,9 +524,9 @@ class AudiService(AudiAuthMixin):
         self._homeRegionSetter[vin] = "https://mal-1a.prd.ece.vwg-connect.com"
 
         try:
-            self._api.use_token(self.vwToken)
             res = await self._api.get(
-                f"https://mal-1a.prd.ece.vwg-connect.com/api/cs/vds/v1/vehicles/{vin}/homeRegion"
+                f"https://mal-1a.prd.ece.vwg-connect.com/api/cs/vds/v1/vehicles/{vin}/homeRegion",
+                token=self.vwToken,
             )
             if (
                 res is not None
@@ -959,11 +960,11 @@ class AudiService(AudiAuthMixin):
         so we need the profile exactly as the car reports it, not the scrubbed
         summary the sensor keeps.
         """
-        self._api.use_token(self._bearer_token_json)
         return await self._api.get(
             self._get_cariad_url_for_vin(
                 vin, "selectivestatus?jobs={jobs}", jobs="chargingProfiles"
-            )
+            ),
+            token=self._bearer_token_json,
         )
 
     async def set_location_charge_target(
@@ -1126,11 +1127,11 @@ class AudiService(AudiAuthMixin):
 
     async def _car_utc_offset_minutes(self, vin: str) -> int:
         """The car's clock offset, from the time it reports for itself."""
-        self._api.use_token(self._bearer_token_json)
         raw = await self._api.get(
             self._get_cariad_url_for_vin(
                 vin, "selectivestatus?jobs={jobs}", jobs="departureTimers"
-            )
+            ),
+            token=self._bearer_token_json,
         )
         stamp = get_attr(
             raw, "departureTimers.climatisationTimersStatus.value.timeInCar"
@@ -1182,11 +1183,11 @@ class AudiService(AudiAuthMixin):
         whole list, so the current timers are read, converted to the app's shape
         and all sent back with only this one changed.
         """
-        self._api.use_token(self._bearer_token_json)
         raw = await self._api.get(
             self._get_cariad_url_for_vin(
                 vin, "selectivestatus?jobs={jobs}", jobs="departureTimers"
-            )
+            ),
+            token=self._bearer_token_json,
         )
         status = get_attr(raw, "departureTimers.climatisationTimersStatus.value") or {}
         stamp = status.get("timeInCar") if isinstance(status, dict) else None
@@ -1226,11 +1227,11 @@ class AudiService(AudiAuthMixin):
         CARIAD charging/settings can replace several settings. Never overwrite
         unknown car preferences with a partial request or guessed defaults.
         """
-        self._api.use_token(self._bearer_token_json)
         response = await self._api.get(
             self._get_cariad_url_for_vin(
                 vin, "selectivestatus?jobs={jobs}", jobs="charging"
-            )
+            ),
+            token=self._bearer_token_json,
         )
         settings = (response or {}).get("charging", {}).get("chargingSettings", {})
         value = settings.get("value") if isinstance(settings, dict) else None
@@ -1311,11 +1312,11 @@ class AudiService(AudiAuthMixin):
         The start endpoint replaces the whole settings object, so it needs the
         fields exactly as the car reports them rather than a parsed subset.
         """
-        self._api.use_token(self._bearer_token_json)
         data = await self._api.get(
             self._get_cariad_url_for_vin(
                 vin, "selectivestatus?jobs={jobs}", jobs="climatisation"
-            )
+            ),
+            token=self._bearer_token_json,
         )
         value = (
             (data or {})
@@ -1860,8 +1861,7 @@ class AudiService(AudiAuthMixin):
         for _ in range(MAX_RESPONSE_ATTEMPTS):
             await asyncio.sleep(REQUEST_STATUS_SLEEP)
 
-            self._api.use_token(self.vwToken)
-            res = await self._api.get(url)
+            res = await self._api.get(url, token=self.vwToken)
 
             status = get_attr(res, path)
 

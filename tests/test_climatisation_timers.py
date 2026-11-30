@@ -78,7 +78,7 @@ class Api:
     def use_token(self, *_):
         pass
 
-    async def get(self, url):
+    async def get(self, url, **kwargs):
         self.calls.append(("GET", url, None))
         return {
             "departureTimers": {
@@ -116,7 +116,7 @@ def test_creating_posts_to_the_v2_departure_path_with_json():
 def test_the_car_must_report_its_clock_or_nothing_is_sent():
     svc = service()
 
-    async def no_clock(url):
+    async def no_clock(url, **kwargs):
         svc._api.calls.append(("GET", url, None))
         return {"departureTimers": {"climatisationTimersStatus": {"value": {}}}}
 
@@ -217,7 +217,7 @@ def test_nothing_is_sent_when_a_timer_cannot_be_sent_back_whole(timers, timer_id
 def test_the_service_reads_then_puts_the_whole_list():
     svc = service()
 
-    async def with_timers(url):
+    async def with_timers(url, **kwargs):
         svc._api.calls.append(("GET", url, None))
         return {
             "departureTimers": {

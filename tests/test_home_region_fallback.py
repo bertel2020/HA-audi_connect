@@ -26,7 +26,7 @@ class _StubAPI:
     def use_token(self, token) -> None:
         pass
 
-    async def get(self, url):
+    async def get(self, url, **kwargs):
         if self._base_uri is None:
             raise RuntimeError("home region lookup unavailable")
         return {"homeRegion": {"baseUri": {"content": self._base_uri}}}

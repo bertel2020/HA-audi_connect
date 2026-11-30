@@ -55,7 +55,7 @@ class API:
     def use_token(self, token):
         pass
 
-    async def get(self, url):
+    async def get(self, url, **kwargs):
         return {
             "capabilities": {
                 "climatisation": _capability("climatisation", A6_CLIMATISATION),

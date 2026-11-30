@@ -25,6 +25,8 @@ DEBUG_VERBOSE = False
 
 TIMEOUT = 30
 _LOGGER = logging.getLogger(__name__)
+# Marks "no explicit token given: use the one set with use_token".
+_SHARED: Any = object()
 _WRITE_METHODS = frozenset({METH_POST, METH_PUT})
 # Any 2xx on these means the server accepted the change (201 Created,
 # 204 No Content, ...). Reads keep treating 204 as "no data" via the caller.
@@ -329,9 +331,10 @@ class AudiAPI:
         url: str,
         raw_reply: bool = False,
         raw_contents: bool = False,
+        token: Any = _SHARED,
         **kwargs: Any,
     ) -> Any:
-        full_headers = self.__get_headers()
+        full_headers = self.__get_headers(token)
         if DEBUG_VERBOSE:
             _LOGGER.debug("[GET] URL: %s | Headers: %s", url, full_headers)
         return await self.request(
@@ -345,9 +348,13 @@ class AudiAPI:
         )
 
     async def put(
-        self, url: str, data: Any = None, headers: dict[str, str] | None = None
+        self,
+        url: str,
+        data: Any = None,
+        headers: dict[str, str] | None = None,
+        token: Any = _SHARED,
     ) -> Any:
-        full_headers = self.__get_headers()
+        full_headers = self.__get_headers(token)
         if headers:
             full_headers.update(headers)
         if DEBUG_VERBOSE:
@@ -364,9 +371,10 @@ class AudiAPI:
         use_json: bool = True,
         raw_reply: bool = False,
         raw_contents: bool = False,
+        token: Any = _SHARED,
         **kwargs: Any,
     ) -> Any:
-        full_headers = self.__get_headers()
+        full_headers = self.__get_headers(token)
         if headers:
             full_headers.update(headers)
         if use_json and data is not None:
@@ -385,7 +393,7 @@ class AudiAPI:
             **kwargs,
         )
 
-    def __get_headers(self) -> dict[str, str]:
+    def __get_headers(self, token: Any = _SHARED) -> dict[str, str]:
         data: dict[str, str] = {
             "Accept": "application/json",
             "Accept-Charset": "utf-8",
@@ -395,8 +403,11 @@ class AudiAPI:
         }
         if self.language:
             data["Accept-Language"] = self.language
-        if self.__token is not None:
-            data["Authorization"] = "Bearer " + self.__token.get("access_token")
+        # An explicit token is used as given. It must not come from shared state:
+        # a poll and a command run side by side, and a login resets that state.
+        effective = self.__token if token is _SHARED else token
+        if effective is not None:
+            data["Authorization"] = "Bearer " + effective.get("access_token")
         if self.__xclientid is not None:
             data["X-Client-ID"] = self.__xclientid
         if DEBUG_VERBOSE:
