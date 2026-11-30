@@ -18,9 +18,6 @@ from .util import get_attr, log_exception, mask_vins, parse_datetime
 
 _LOGGER = logging.getLogger(__name__)
 
-MAX_RESPONSE_ATTEMPTS = 10
-REQUEST_STATUS_SLEEP = 5
-
 
 class AudiConnectVehicle(AudiVehicleProperties):
     def __init__(self, audi_service: AudiService, vehicle) -> None:

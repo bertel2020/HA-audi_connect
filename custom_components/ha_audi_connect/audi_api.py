@@ -177,7 +177,6 @@ class AudiAPI:
         url: str,
         data: Any,
         headers: dict[str, str] | None = None,
-        raw_reply: bool = False,
         raw_contents: bool = False,
         rsp_wtxt: bool = False,
         **kwargs: Any,
@@ -212,9 +211,6 @@ class AudiAPI:
                                     "[VCF-RATE-LIMIT] Remaining calls: %d",
                                     remaining,
                                 )
-
-                    if raw_reply:
-                        return response
 
                     if rsp_wtxt:
                         txt = await response.text()
@@ -277,7 +273,6 @@ class AudiAPI:
     async def get(
         self,
         url: str,
-        raw_reply: bool = False,
         raw_contents: bool = False,
         token: Any = _SHARED,
         **kwargs: Any,
@@ -288,7 +283,6 @@ class AudiAPI:
             url,
             data=None,
             headers=full_headers,
-            raw_reply=raw_reply,
             raw_contents=raw_contents,
             **kwargs,
         )
@@ -311,7 +305,6 @@ class AudiAPI:
         data: Any = None,
         headers: dict[str, str] | None = None,
         use_json: bool = True,
-        raw_reply: bool = False,
         raw_contents: bool = False,
         token: Any = _SHARED,
         **kwargs: Any,
@@ -326,7 +319,6 @@ class AudiAPI:
             url,
             headers=full_headers,
             data=data,
-            raw_reply=raw_reply,
             raw_contents=raw_contents,
             **kwargs,
         )

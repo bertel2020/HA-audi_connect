@@ -265,25 +265,6 @@ class AudiService(AudiAuthMixin):
             token=self._bearer_token_json,
         )
 
-    async def get_operations_list(self, vin: str):
-        return await self._api.get(
-            "https://mal-1a.prd.ece.vwg-connect.com/api/rolesrights/operationlist/v3/vehicles/"
-            + vin.upper(),
-            token=self.vwToken,
-        )
-
-    async def get_timer(self, vin: str):
-        return await self._api.get(
-            f"{await self._get_home_region(vin.upper())}/fs-car/bs/departuretimer/v1/{self._type}/{self._country}/vehicles/{vin.upper()}/timer",
-            token=self.vwToken,
-        )
-
-    async def get_vehicles(self):
-        return await self._api.get(
-            f"https://msg.volkswagen.de/fs-car/usermanagement/users/v1/{self._type}/{self._country}/vehicles",
-            token=self.vwToken,
-        )
-
     # The app's own read-only GraphQL questions about a vehicle (myAudi 5.9.0).
     # Fixed texts, never built from input. The per-vehicle ones take the id the
     # vehicle list calls csid.
@@ -421,12 +402,6 @@ class AudiService(AudiAuthMixin):
         response = VehiclesResponse()
         response.parse(vins["data"])
         return response
-
-    async def get_vehicle_data(self, vin: str):
-        return await self._api.get(
-            f"{await self._get_home_region(vin.upper())}/fs-car/vehicleMgmt/vehicledata/v2/{self._type}/{self._country}/vehicles/{vin.upper()}/",
-            token=self.vwToken,
-        )
 
     async def get_capabilities(self, vin: str) -> dict[str, Any]:
         """What the car can do, with each capability's parameters.
@@ -937,22 +912,6 @@ class AudiService(AudiAuthMixin):
             attempts * sleep,
         )
 
-        # checkUrl = "{homeRegion}/fs-car/bs/batterycharge/v1/{type}/{country}/vehicles/{vin}/charger/actions/{actionid}".format(
-        #     homeRegion=await self._get_home_region(vin.upper()),
-        #     type=self._type,
-        #     country=self._country,
-        #     vin=vin.upper(),
-        #     actionid=res["action"]["actionId"],
-        # )
-
-        # await self.check_request_succeeded(
-        #     checkUrl,
-        #     "start charger" if start else "stop charger",
-        #     SUCCEEDED,
-        #     FAILED,
-        #     "action.actionState",
-        # )
-
     async def get_charging_profiles_raw(self, vin: str) -> dict:
         """Fetch just the chargingProfiles job, unparsed.
 
@@ -1418,19 +1377,6 @@ class AudiService(AudiAuthMixin):
                         sleep=CLIMATISATION_CONFIRM_SLEEP,
                     )
 
-                # checkUrl = "https://emea.bff.cariad.digital/vehicle/v1/vehicles/{vin}/pendingrequests".format(
-                #     vin=vin.upper(),
-                #     actionid=res["action"]["actionId"],
-                # )
-
-                # await self.check_request_succeeded(
-                #     checkUrl,
-                #     "startClimatisation",
-                #     SUCCEEDED,
-                #     FAILED,
-                #     "action.actionState",
-                # )
-
     async def start_climate_control(
         self,
         vin: str,
@@ -1627,19 +1573,6 @@ class AudiService(AudiAuthMixin):
                     "Climatisation start accepted for %s with no request id to confirm",
                     mask_vins(vin),
                 )
-
-            # checkUrl = "https://emea.bff.cariad.digital/vehicle/v1/vehicles/{vin}/pendingrequests".format(
-            #     vin=vin.upper(),
-            #     actionid=res["action"]["actionId"],
-            # )
-
-            # await self.check_request_succeeded(
-            #     checkUrl,
-            #     "startClimatisation",
-            #     SUCCEEDED,
-            #     FAILED,
-            #     "action.actionState",
-            # )
 
     async def trigger_vehicle_wakeup(self, vin: str) -> None:
         """Explicit modern CARIAD vehicle wake-up; never called by polling.

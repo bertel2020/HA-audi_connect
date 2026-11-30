@@ -20,8 +20,6 @@ __all__ = ["AudiConnectAccount", "AudiConnectObserver", "AudiConnectVehicle"]
 
 _LOGGER = logging.getLogger(__name__)
 
-MAX_RESPONSE_ATTEMPTS = 10
-REQUEST_STATUS_SLEEP = 5
 
 # Ceiling for the exponential backoff between login attempts, so a larger retry
 # count can never stretch a single login into an unbounded wait.
@@ -79,7 +77,6 @@ class AudiConnectAccount:
         self._connect_retries = 3
         self._connect_delay = 10
 
-        self._update_listeners: list[Any] = []
         self._on_refresh_token_update: Callable[[str], None] | None = None
 
         self._vehicles: list[AudiConnectVehicle] = []
@@ -330,9 +327,6 @@ class AudiConnectAccount:
                         )
                         continue
                     await self.add_or_update_vehicle(vehicle, vinlist)
-
-            for listener in self._update_listeners:
-                listener()
 
             # Per-vehicle errors are swallowed, so without this check the poll
             # would count as successful while no vehicle delivered any data and
