@@ -81,7 +81,9 @@ SERVICE_PROBE_API = "probe_api"
 SERVICE_PROBE_API_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_DEVICE_ID): _single_device_id,
-        vol.Optional("jobs"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("jobs"): vol.All(
+            cv.ensure_list, [vol.All(cv.string, vol.Match(r"^[A-Za-z0-9_]+$"))]
+        ),
         vol.Optional("path"): cv.string,
         vol.Optional("graphql"): vol.In(
             ["list", "details", "render_pictures", "configuration"]

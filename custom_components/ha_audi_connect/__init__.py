@@ -20,6 +20,7 @@ from homeassistant.core import (
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntry
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .audi_account import (
@@ -284,6 +285,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
         if path is not None:
             if not _PROBE_PATH.fullmatch(path) or ".." in path:
                 raise request_error("probe_path_invalid")
+            # Braces end up in str.format; only {vin} on a bff/ path is meant.
+            if path.replace("{vin}", "").count("{") or "}" in path.replace(
+                "{vin}", ""
+            ):
+                raise request_error("probe_path_invalid")
+            if "{vin}" in path and not path.startswith("bff/"):
+                raise request_error("probe_path_invalid")
             query = path
         else:
             jobs = service.data.get("jobs") or list(BASE_SELECTIVE_JOBS)
@@ -299,7 +307,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
             vin, extended=service.data.get("extended", False)
         )
 
-    hass.services.async_register(
+    # Diagnostic services read arbitrary BFF paths with the account's token (or
+    # write with a chosen body), so only administrators may call them.
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_PROBE_API,
         _handle_probe_api,
@@ -307,7 +318,8 @@ def _async_register_services(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.ONLY,
     )
 
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         SERVICE_PROBE_API_PATHS,
         _handle_probe_api_paths,
@@ -379,9 +391,16 @@ def _async_register_services(hass: HomeAssistant) -> None:
             True,
         ),
     )
+    admin_only = {SERVICE_TEST_CLIMATISATION_WRITE}
     for name, schema, method, pass_call in vehicle_services:
-        hass.services.async_register(
-            DOMAIN,
+        register = (
+            async_register_admin_service
+            if name in admin_only
+            else hass.services.async_register
+        )
+        args = (hass, DOMAIN) if name in admin_only else (DOMAIN,)
+        register(
+            *args,
             name,
             _vehicle_service(hass, method, pass_call=pass_call),
             schema=schema,
