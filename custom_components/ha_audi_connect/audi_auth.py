@@ -10,11 +10,11 @@ import os
 import re
 import uuid
 from datetime import datetime, UTC
+from html.parser import HTMLParser
 from hashlib import sha256, sha512
 from typing import Any, NoReturn
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from bs4 import BeautifulSoup
 
 from .audi_api import AudiAPI
 from .const import AUTH0_REDIRECT_URI, AUTH0_REFRESH_TOKEN_PREFIX
@@ -75,6 +75,38 @@ def _to_absolute(absolute_url: str, relative_url: str) -> str:
     return url_parts.scheme + "://" + url_parts.netloc + relative_url
 
 
+class _FormParser(HTMLParser):
+    """Collect the hidden inputs and the action of the first form of a page.
+
+    Home Assistant pins its own beautifulsoup4 (the scrape integration), which
+    the integration's requirement could not be installed next to, and the two
+    lookups needed here do not call for a parser library.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hidden: list[tuple[str | None, str | None]] = []
+        self.action: str | None = None
+        self.form_found = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "form" and not self.form_found:
+            self.form_found = True
+            self.action = values.get("action")
+        elif tag == "input" and values.get("type") == "hidden":
+            self.hidden.append((values.get("name"), values.get("value")))
+
+    handle_startendtag = handle_starttag
+
+
+def _parse_form(response: str) -> _FormParser:
+    parser = _FormParser()
+    parser.feed(response)
+    parser.close()
+    return parser
+
+
 class AudiAuthMixin:
     """Authentication half of AudiService; relies on its connection state."""
 
@@ -82,21 +114,19 @@ class AudiAuthMixin:
         self, response: str, form_data: dict[str, str]
     ) -> dict[str, str]:
         # Now parse the html body and extract the target url, csrf token and other required parameters
-        html = BeautifulSoup(response, "html.parser")
-        form_inputs = html.find_all("input", attrs={"type": "hidden"})
-        for form_input in form_inputs:
-            name = form_input.get("name")
-            form_data[name] = form_input.get("value")
+        for name, value in _parse_form(response).hidden:
+            form_data[name] = value
 
         return form_data
 
     def get_post_url(self, response: str, url: str) -> str:
         # Now parse the html body and extract the target url, csrf token and other required parameters
-        html = BeautifulSoup(response, "html.parser")
-        form_tag = html.find("form")
+        form = _parse_form(response)
+        if not form.form_found or form.action is None:
+            raise ValueError("No form action found in the sign-in page")
 
         # Extract the target url
-        action = form_tag.get("action")
+        action = form.action
         if action.startswith("http"):
             # Absolute url
             username_post_url = action
