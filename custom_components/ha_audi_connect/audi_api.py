@@ -26,6 +26,9 @@ DEBUG_VERBOSE = False
 TIMEOUT = 30
 _LOGGER = logging.getLogger(__name__)
 _WRITE_METHODS = frozenset({METH_POST, METH_PUT})
+# Any 2xx on these means the server accepted the change (201 Created,
+# 204 No Content, ...). Reads keep treating 204 as "no data" via the caller.
+_MUTATION_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _ERROR_BODY_CHARS = 300
 _VIN_PATTERN = re.compile(r"[A-HJ-NPR-Z0-9]{17}")
 # Request-body keys that carry a secret or a position; matched lower-cased.
@@ -258,7 +261,10 @@ class AudiAPI:
                             )
                         return contents
 
-                    elif response.status in (200, 202, 207):
+                    elif response.status in (200, 202, 207) or (
+                        200 <= response.status < 300
+                        and method.upper() in _MUTATION_METHODS
+                    ):
                         raw_body = await response.text()
                         if DEBUG_VERBOSE:
                             _LOGGER.debug(

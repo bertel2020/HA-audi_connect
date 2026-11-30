@@ -1813,15 +1813,20 @@ class AudiService(AudiAuthMixin):
 
         for _ in range(MAX_RESPONSE_ATTEMPTS):
             await asyncio.sleep(REQUEST_STATUS_SLEEP)
-            res = await self._api.request(
-                "GET",
-                "https://{homeRegion}.bff.cariad.digital/vehicle/v1/vehicles/{vin}/pendingrequests".format(
-                    homeRegion="na" if self._country.upper() == "US" else "emea",
-                    vin=vin.upper(),
-                ),
-                headers=headers,
-                data=None,
-            )
+            try:
+                res = await self._api.request(
+                    "GET",
+                    "https://{homeRegion}.bff.cariad.digital/vehicle/v1/vehicles/{vin}/pendingrequests".format(
+                        homeRegion="na" if self._country.upper() == "US" else "emea",
+                        vin=vin.upper(),
+                    ),
+                    headers=headers,
+                    data=None,
+                )
+            except ClientResponseError as err:
+                if err.status != 204:
+                    raise
+                continue  # nothing pending yet
 
             for pending_request in res["data"]:
                 if pending_request["id"] == request_id:
