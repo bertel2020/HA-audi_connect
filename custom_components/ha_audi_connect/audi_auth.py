@@ -398,6 +398,10 @@ class AudiAuthMixin:
                 rsp_wtxt=True,
             )
             azs_token_json = json.loads(azs_token_rsptxt)
+            if "access_token" not in azs_token_json:
+                _raise_refresh_rejected(
+                    "AZS token rejected", azs_token_json, azs_token_rsptxt
+                )
             self.audiToken = azs_token_json
 
             return True
@@ -841,6 +845,10 @@ class AudiAuthMixin:
             rsp_wtxt=True,
         )
         azs_token_json = json.loads(azs_token_rsptxt)
+        if "access_token" not in azs_token_json:
+            _raise_refresh_rejected(
+                "AZS token rejected", azs_token_json, azs_token_rsptxt
+            )
         self.audiToken = azs_token_json
 
         # mbboauth client register

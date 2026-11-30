@@ -492,6 +492,9 @@ class AudiService(AudiAuthMixin):
             reverse=True,
         )
         # _LOGGER.debug("get_tripdata: td_sorted: %s", td_sorted)
+        if not td_sorted:
+            # A car that has not made a trip yet: no data, not an error.
+            raise ClientResponseError(None, (), status=204, message="No trips")
         td_current = td_sorted[0]
         # FIX, TR/2023-03-25: Assign just in case td_sorted contains only one item
         td_reset_trip = td_sorted[0]
@@ -549,8 +552,8 @@ class AudiService(AudiAuthMixin):
                     self._homeRegion[vin] = self._homeRegionSetter[vin].replace(
                         "mal-", "fal-"
                     )
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 - the static default stays in place
+            _LOGGER.debug("HOME REGION: lookup failed, keeping the default", exc_info=True)
 
     async def _get_home_region(self, vin: str):
         if self._homeRegion.get(vin) is not None:

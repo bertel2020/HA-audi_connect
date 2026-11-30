@@ -85,6 +85,14 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     """Migrate config entry to a newer version."""
     _LOGGER.debug("Migrating from version %s", config_entry.version)
 
+    if config_entry.version > 3:
+        # Written by a newer release (after a downgrade): its schema is unknown.
+        _LOGGER.error(
+            "Config entry version %s is newer than this release supports",
+            config_entry.version,
+        )
+        return False
+
     if config_entry.version == 1:
         # v1 -> v2:
         # - Service calls changed from manual VIN text input to device selector

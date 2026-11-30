@@ -107,7 +107,10 @@ class AudiLock(AudiEntity, LockEntity):
 
         try:
             # Exactly one vehicle refresh and no automatic duplicate command.
-            await self.coordinator.async_request_refresh()
+            # async_refresh, not async_request_refresh: the latter is debounced
+            # and may return before the refresh ran, so the state read below
+            # would still be the old one.
+            await self.coordinator.async_refresh()
         except Exception:
             # Refresh can fail after Audi has already accepted the action.
             # Cancellation propagates (CancelledError is BaseException).
