@@ -4,6 +4,33 @@
 
 `ha_audi_connect` beginnt bei 1.0.0. Die Versionen 2.x der früheren Integration `audiconnect` stehen auf der [Release-Seite des Upstreams](https://github.com/audiconnect/audi_connect_ha/releases).
 
+## Unveröffentlicht
+
+**Neu**
+- **Fahrzeugliste:** Sie wird einmal täglich neu gelesen. Kommt ein Auto im Konto hinzu oder fällt eines weg, lädt der Eintrag neu und legt die Entitäten an, statt dass dafür ein manuelles Neuladen nötig ist.
+
+**Geändert**
+- **Mindestversion:** Home Assistant 2025.11.0 oder neuer. Frühere Versionen kennen `async_update_and_abort` nicht, Neuanmeldung und Neukonfiguration brachen dort mit einem Fehler ab.
+- **Diagnosedienste:** `probe_api`, `probe_api_paths` und `test_climatisation_write` darf nur noch ein Administrator aufrufen. `probe_api` lehnt Pfade mit geschweiften Klammern (außer `{vin}` auf `bff/`-Pfaden) und Jobs mit Sonderzeichen ab.
+- **S-PIN:** Das Feld ist maskiert und muss aus vier Ziffern bestehen (oder leer sein). Der Vorheizer meldet eine fehlende S-PIN gleich, statt `spin: null` zu senden.
+- **Timer:** Die Uhrzeit muss `HH:MM` entsprechen und wird schon beim Dienstaufruf geprüft.
+- **Abhängigkeiten:** `beautifulsoup4` entfällt. Home Assistant bindet eine ältere Version fest, die Anforderung `>=4.15.0` ließ sich daneben nicht installieren.
+- **Befehle:** Die Aktualisierung nach einem Befehl läuft im Hintergrund. Der Dienstaufruf kehrt zurück, sobald das Auto den Befehl bestätigt hat, und blockiert nicht mehr die Befehle dahinter.
+- **Start:** Beim Einrichten gibt es nur einen Anmeldeversuch. Ist Audi nicht erreichbar, wiederholt Home Assistant das Einrichten selbst, statt dass der Start mindestens 30 Sekunden hängt.
+
+**Behoben**
+- **Dauernde Neuanmeldung:** Ein fehlgeschlagener Teilabruf (etwa HTTP 429 oder 5xx) löste bei jeder Abfrage eine vollständige Anmeldung samt Wechsel des Refresh-Tokens aus. Neu angemeldet wird nur noch bei 401 oder Verbindungsabbruch.
+- **Entitäten bei Ausfall:** Lieferte kein Auto einen Statusbericht, galt die Abfrage trotzdem als erfolgreich, und die Entitäten blieben mit alten Werten „verfügbar“. Jetzt schlägt die Abfrage fehl.
+- **Befehle:** Eine Annahme mit 201 oder 204 (Timer, Ladeprogramm, Hupen und Blinken, Klima- und Ladeeinstellungen) wurde als Fehlschlag gemeldet.
+- **FIN im Log:** Fehlertexte von Anfragen enthielten die volle FIN in der URL und standen unmaskiert im Log, im Traceback und in der Fehlermeldung der Abfrage. Alles läuft jetzt durch die Maskierung, der Traceback steht auf Debug-Ebene.
+- **Neuanmeldung (Reauth):** Lieferte das Auth0-Token nur eine Kennung statt der E-Mail-Adresse, brach sie mit „falsches Konto“ ab.
+- **Schalter und Temperatur:** Ein angenommener, aber vom Auto nie umgesetzter Schalterzustand blieb bis zum Neustart stehen, jetzt verfällt er nach 20 Minuten. Eine fehlgeschlagene Solltemperatur wird zurückgenommen.
+- **Schloss:** Das Ergebnis wird nach der Aktualisierung gelesen, nicht davor. Zwei Befehle kurz nacheinander meldeten sonst fälschlich „nicht bestätigt“.
+- **Parallele Anfragen:** Abfrage und Befehle teilten sich Token und Client-ID, eine Anmeldung konnte sie mitten in einer Anfrage zurücksetzen. Das Token wird jetzt mit jeder Anfrage übergeben.
+- **Fahrten:** Ein Auto ohne Fahrten erzeugte bei jeder Abfrage einen Fehler.
+- **Migration:** Ein Eintrag aus einer neueren Version (nach einem Downgrade) wird abgelehnt statt mit unbekanntem Aufbau geladen.
+- **Anmeldung:** Eine Antwort ohne Zugriffstoken wird als Fehler gemeldet, statt später mit einem `KeyError` zu scheitern.
+
 ## 1.1.0 – 2026-11-27
 
 **Neu**

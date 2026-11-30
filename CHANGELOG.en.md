@@ -4,6 +4,33 @@
 
 `ha_audi_connect` starts at 1.0.0. The versions 2.x of the former integration `audiconnect` are on the [upstream releases page](https://github.com/audiconnect/audi_connect_ha/releases).
 
+## Unreleased
+
+**New**
+- **Vehicle list:** It is read again once a day. When a car is added to or removed from the account, the entry reloads and creates the entities, so no manual reload is needed.
+
+**Changed**
+- **Minimum version:** Home Assistant 2025.11.0 or newer. Earlier versions do not have `async_update_and_abort`, so reauthentication and reconfiguration failed there with an error.
+- **Diagnostic services:** `probe_api`, `probe_api_paths` and `test_climatisation_write` can only be called by an administrator. `probe_api` rejects paths with curly braces (other than `{vin}` on `bff/` paths) and jobs with special characters.
+- **S-PIN:** The field is masked and must be four digits (or empty). The pre-heater reports a missing S-PIN straight away instead of sending `spin: null`.
+- **Timers:** The time must be `HH:MM` and is checked when the service is called.
+- **Dependencies:** `beautifulsoup4` is gone. Home Assistant pins an older version of it, so the requirement `>=4.15.0` could not be installed next to it.
+- **Commands:** The refresh after a command runs in the background. The service call returns once the car has confirmed the command and no longer blocks the commands queued behind it.
+- **Startup:** Setup makes a single login attempt. If Audi is unreachable, Home Assistant retries the setup itself instead of the start hanging for at least 30 seconds.
+
+**Fixed**
+- **Constant re-login:** A failed partial request (HTTP 429 or 5xx, say) triggered a full login with a new refresh token on every poll. It now logs in again only on a 401 or a lost connection.
+- **Entities during an outage:** When no car delivered a status report, the poll still counted as successful and the entities stayed "available" with old values. The poll now fails.
+- **Commands:** An acceptance with 201 or 204 (timers, charge mode, honk and flash, climate and charging settings) was reported as a failure.
+- **VIN in the log:** Error texts of requests contained the full VIN in the URL and reached the log, the traceback and the poll's error message unmasked. All of it now goes through the masking, and the traceback is at debug level.
+- **Reauthentication:** When the Auth0 token carried only an identifier and no e-mail address, it aborted with "wrong account".
+- **Switch and temperature:** A switch state the car accepted but never acted on stayed until a restart; it now expires after 20 minutes. A failed target temperature is rolled back.
+- **Lock:** The result is read after the refresh, not before. Two commands in quick succession falsely reported "not confirmed".
+- **Concurrent requests:** The poll and commands shared the token and client ID, and a login could reset them in the middle of a request. The token now travels with each request.
+- **Trips:** A car with no trips raised an error on every poll.
+- **Migration:** An entry from a newer version (after a downgrade) is refused instead of being loaded with an unknown layout.
+- **Login:** A reply without an access token is reported as an error instead of failing later with a `KeyError`.
+
 ## 1.1.0 – 2026-11-27
 
 **New**
