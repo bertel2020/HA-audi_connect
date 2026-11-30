@@ -26,6 +26,8 @@ REQUEST_STATUS_SLEEP = 5
 # Ceiling for the exponential backoff between login attempts, so a larger retry
 # count can never stretch a single login into an unbounded wait.
 MAX_LOGIN_RETRY_DELAY = 60
+# How often the account's vehicle list is read again (once a day).
+VEHICLE_LIST_CHECK_SECONDS = 24 * 60 * 60
 
 ACTION_LOCK = "lock"
 ACTION_CLIMATISATION = "climatisation"
@@ -82,6 +84,11 @@ class AudiConnectAccount:
 
         self._vehicles: list[AudiConnectVehicle] = []
         self._audi_vehicles: list[Any] = []
+        # The vehicle list is read once at startup and then again from time to
+        # time, to notice a car added to or removed from the account. The
+        # entities are created at setup, so a change makes the entry reload.
+        self._vehicle_list_checked_at = 0.0
+        self.vehicle_list_changed = False
         self._excluded_vins = [v.lower() for v in (excluded_vins or [])]
 
         self._observers: list[AudiConnectObserver] = []
@@ -305,6 +312,7 @@ class AudiConnectAccount:
 
         try:
             if len(self._audi_vehicles) > 0:
+                await self._check_vehicle_list()
                 for vehicle in self._audi_vehicles:
                     if vehicle.vin and vehicle.vin.lower() in self._excluded_vins:
                         continue
@@ -313,6 +321,7 @@ class AudiConnectAccount:
             else:
                 vehicles_response = await self._audi_service.get_vehicle_information()
                 self._audi_vehicles = vehicles_response.vehicles
+                self._vehicle_list_checked_at = time.time()
                 self._vehicles = []
                 for vehicle in self._audi_vehicles:
                     if vehicle.vin and vehicle.vin.lower() in self._excluded_vins:
@@ -351,6 +360,31 @@ class AudiConnectAccount:
             self._loggedin = False
             _LOGGER.exception("Failed to update Audi Connect vehicle data")
             return False
+
+    def _listed_vins(self, vehicles: list[Any]) -> set[str]:
+        return {
+            v.vin.lower()
+            for v in vehicles
+            if v.vin and v.vin.lower() not in self._excluded_vins
+        }
+
+    async def _check_vehicle_list(self) -> None:
+        """Read the vehicle list again now and then; flag a car that came or went."""
+        if time.time() - self._vehicle_list_checked_at < VEHICLE_LIST_CHECK_SECONDS:
+            return
+        # Set first: a failed read is tried again at the next interval, not at
+        # every poll.
+        self._vehicle_list_checked_at = time.time()
+        try:
+            response = await self._audi_service.get_vehicle_information()
+        except Exception:  # noqa: BLE001 - the list we have stays in use
+            _LOGGER.debug("Vehicle list check failed", exc_info=True)
+            return
+        fresh = self._listed_vins(response.vehicles)
+        # An empty answer is more likely a hiccup than an account with no cars.
+        if fresh and fresh != self._listed_vins(self._audi_vehicles):
+            _LOGGER.info("The vehicles of the account changed; reloading")
+            self.vehicle_list_changed = True
 
     async def add_or_update_vehicle(self, vehicle, vinlist):
         if vehicle.vin is not None and (

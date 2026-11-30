@@ -311,6 +311,12 @@ class AudiAccount(AudiConnectObserver):
             _LOGGER.warning("Failed refresh cloud data")
             raise RuntimeError("Failed refresh cloud data")
 
+        if getattr(self.connection, "vehicle_list_changed", False) is True:
+            # The entities are created at setup; a reload makes them again for the
+            # cars the account has now. Cleared first so it is scheduled once.
+            self.connection.vehicle_list_changed = False
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+
         known = {
             vehicle.vehicle.vin.lower(): vehicle
             for vehicle in self.config_vehicles
