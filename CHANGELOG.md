@@ -16,9 +16,14 @@
 - **Timer:** Die Uhrzeit muss `HH:MM` entsprechen und wird schon beim Dienstaufruf geprüft.
 - **Abhängigkeiten:** `beautifulsoup4` entfällt. Home Assistant bindet eine ältere Version fest, die Anforderung `>=4.15.0` ließ sich daneben nicht installieren.
 - **Befehle:** Die Aktualisierung nach einem Befehl läuft im Hintergrund. Der Dienstaufruf kehrt zurück, sobald das Auto den Befehl bestätigt hat, und blockiert nicht mehr die Befehle dahinter.
+- **Standort:** Das Attribut `position_age_minutes` des Geräte-Trackers entfällt. Es änderte sich bei jeder Abfrage und füllte die Datenbank ohne neuen Messwert. `position_freshness` bleibt.
+- **Dienst `start_climate_control`:** `climatisation_mode` akzeptiert nur `comfort` oder `economy`.
+- **Dienst-Symbole:** Die Dienste der Integration haben Symbole.
 - **Start:** Beim Einrichten gibt es nur einen Anmeldeversuch. Ist Audi nicht erreichbar, wiederholt Home Assistant das Einrichten selbst, statt dass der Start mindestens 30 Sekunden hängt.
 
 **Behoben**
+- **Aktualisieren-Taste:** Sie meldete auch dann Erfolg, wenn die Aktualisierung fehlschlug.
+- **Geräte-Aufräumen:** Das Gerät eines Autos wird erst entfernt, wenn es in drei Abfragen nacheinander fehlte. Eine einzelne unvollständige Antwort löscht so keine Namen und Bereiche mehr.
 - **Dauernde Neuanmeldung:** Ein fehlgeschlagener Teilabruf (etwa HTTP 429 oder 5xx) löste bei jeder Abfrage eine vollständige Anmeldung samt Wechsel des Refresh-Tokens aus. Neu angemeldet wird nur noch bei 401 oder Verbindungsabbruch.
 - **Entitäten bei Ausfall:** Lieferte kein Auto einen Statusbericht, galt die Abfrage trotzdem als erfolgreich, und die Entitäten blieben mit alten Werten „verfügbar“. Jetzt schlägt die Abfrage fehl.
 - **Befehle:** Eine Annahme mit 201 oder 204 (Timer, Ladeprogramm, Hupen und Blinken, Klima- und Ladeeinstellungen) wurde als Fehlschlag gemeldet.

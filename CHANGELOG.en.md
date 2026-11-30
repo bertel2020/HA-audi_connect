@@ -16,9 +16,14 @@
 - **Timers:** The time must be `HH:MM` and is checked when the service is called.
 - **Dependencies:** `beautifulsoup4` is gone. Home Assistant pins an older version of it, so the requirement `>=4.15.0` could not be installed next to it.
 - **Commands:** The refresh after a command runs in the background. The service call returns once the car has confirmed the command and no longer blocks the commands queued behind it.
+- **Position:** The device tracker's `position_age_minutes` attribute is gone. It changed on every poll and filled the database without a new measurement. `position_freshness` stays.
+- **Service `start_climate_control`:** `climatisation_mode` accepts only `comfort` or `economy`.
+- **Service icons:** The integration's services have icons.
 - **Startup:** Setup makes a single login attempt. If Audi is unreachable, Home Assistant retries the setup itself instead of the start hanging for at least 30 seconds.
 
 **Fixed**
+- **Refresh button:** It reported success even when the refresh failed.
+- **Device cleanup:** A car's device is removed only once it was missing from three polls in a row, so a single incomplete answer no longer drops names and areas.
 - **Constant re-login:** A failed partial request (HTTP 429 or 5xx, say) triggered a full login with a new refresh token on every poll. It now logs in again only on a 401 or a lost connection.
 - **Entities during an outage:** When no car delivered a status report, the poll still counted as successful and the entities stayed "available" with old values. The poll now fails.
 - **Commands:** An acceptance with 201 or 204 (timers, charge mode, honk and flash, climate and charging settings) was reported as a failure.
