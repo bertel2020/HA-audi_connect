@@ -325,12 +325,14 @@ class AudiConnectAccount:
         ):
             vupd = [x for x in self._vehicles if x.vin == vehicle.vin.lower()]
             if len(vupd) > 0:
-                if await vupd[0].update() is False:
+                await vupd[0].update()
+                if vupd[0].needs_relogin:
                     self._loggedin = False
             else:
                 try:
                     audiVehicle = AudiConnectVehicle(self._audi_service, vehicle)
-                    if await audiVehicle.update() is False:
+                    await audiVehicle.update()
+                    if audiVehicle.needs_relogin:
                         self._loggedin = False
                     self._vehicles.append(audiVehicle)
                 except Exception as exception:  # noqa: BLE001

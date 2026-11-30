@@ -8,7 +8,7 @@ import logging
 import re
 from datetime import datetime, UTC
 
-from aiohttp import ClientResponseError
+from aiohttp import ClientConnectionError, ClientResponseError
 
 from .audi_models import _charge_target_limits, _supports_flags
 from .audi_services import AudiService
@@ -30,6 +30,10 @@ class AudiConnectVehicle(AudiVehicleProperties):
         self._vehicle.fields = {}
         self._logged_errors = set()
         self._no_error = False
+        # Set only when a failure points at the session (401 or a lost
+        # connection), so the account re-logs in. Other partial failures
+        # (429, 5xx, bad data) must not trigger a login with token rotation.
+        self.needs_relogin = False
 
         self.support_status_report = True
         self.support_position = True
@@ -98,6 +102,7 @@ class AudiConnectVehicle(AudiVehicleProperties):
         info = ""
         try:
             self._no_error = True
+            self.needs_relogin = False
             info = "statusreport"
             await self.call_update(self.update_vehicle_statusreport, 3)
             info = "shortterm"
@@ -117,6 +122,8 @@ class AudiConnectVehicle(AudiVehicleProperties):
             # Return True on success, False on error
             return self._no_error
         except Exception as exception:
+            if isinstance(exception, ClientConnectionError):
+                self.needs_relogin = True
             log_exception(
                 exception,
                 f"Unable to update vehicle data {info} of {self._redacted_vin}",
@@ -125,6 +132,10 @@ class AudiConnectVehicle(AudiVehicleProperties):
 
     def log_exception_once(self, exception, message):
         self._no_error = False
+        if isinstance(exception, ClientConnectionError) or (
+            isinstance(exception, ClientResponseError) and exception.status == 401
+        ):
+            self.needs_relogin = True
         err = message + ": " + str(exception).rstrip("\n")
         if err not in self._logged_errors:
             self._logged_errors.add(err)
