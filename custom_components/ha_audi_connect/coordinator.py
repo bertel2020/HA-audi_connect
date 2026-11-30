@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .audi_account import AudiAccount
 from .const import CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL, DOMAIN
+from .util import mask_vins
 from .repairs import async_update_service_issues
 from .warning_icons import async_get_icon_store
 
@@ -54,7 +55,7 @@ class AudiDataUpdateCoordinator(DataUpdateCoordinator[list[Any]]):
             # these as a generic update failure.
             raise
         except Exception as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(mask_vins(str(err))) from err
 
     async def _learn_warning_icons(self) -> None:
         """Keep the symbols of the warning messages; a failure never fails the poll."""

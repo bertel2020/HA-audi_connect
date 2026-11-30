@@ -28,7 +28,7 @@ from .audi_payloads import (
     build_profile_update,
 )
 from .const import DEFAULT_API_LEVEL
-from .util import get_attr
+from .util import get_attr, mask_vins
 
 __all__ = [
     "AudiAuthError",
@@ -835,7 +835,7 @@ class AudiService(AudiAuthMixin):
             _LOGGER.debug(
                 "charging/%s not provisioned for %s, trying the combined route",
                 action,
-                vin,
+                mask_vins(vin),
             )
             res = await self._post_charging_command(
                 vin, "charging/start-stop", {"action": action}
@@ -846,7 +846,7 @@ class AudiService(AudiAuthMixin):
             _LOGGER.debug(
                 "Charging %s accepted for %s with no request id to confirm against",
                 action,
-                vin,
+                mask_vins(vin),
             )
             return
 
@@ -1017,7 +1017,7 @@ class AudiService(AudiAuthMixin):
         if request_id is None:
             _LOGGER.debug(
                 "Profile change for %s accepted with no request id to confirm",
-                vin,
+                mask_vins(vin),
             )
             return
         await self._confirm_charging_command(
@@ -1619,7 +1619,7 @@ class AudiService(AudiAuthMixin):
             else:
                 _LOGGER.debug(
                     "Climatisation start accepted for %s with no request id to confirm",
-                    vin,
+                    mask_vins(vin),
                 )
 
             # checkUrl = "https://emea.bff.cariad.digital/vehicle/v1/vehicles/{vin}/pendingrequests".format(

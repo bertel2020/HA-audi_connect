@@ -26,8 +26,9 @@ def to_byte_array(hexString: str) -> list[int]:
 
 
 def log_exception(exception: Exception, message: str) -> None:
-    err = message + ": " + str(exception).rstrip("\n")
-    _LOGGER.error(err)
+    # aiohttp errors carry the request URL, and with it the full VIN.
+    err = mask_vins(message + ": " + str(exception).rstrip("\n"))
+    _LOGGER.error("%s", err)
 
 
 def parse_int(val: Any) -> int | None:

@@ -6,6 +6,7 @@ import asyncio
 import builtins
 import logging
 import re
+import traceback
 from datetime import datetime, UTC
 
 from aiohttp import ClientConnectionError, ClientResponseError
@@ -13,7 +14,7 @@ from aiohttp import ClientConnectionError, ClientResponseError
 from .audi_models import _charge_target_limits, _supports_flags
 from .audi_services import AudiService
 from .audi_vehicle_properties import AudiVehicleProperties
-from .util import get_attr, log_exception, parse_datetime
+from .util import get_attr, log_exception, mask_vins, parse_datetime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -139,10 +140,14 @@ class AudiConnectVehicle(AudiVehicleProperties):
             isinstance(exception, ClientResponseError) and exception.status == 401
         ):
             self.needs_relogin = True
-        err = message + ": " + str(exception).rstrip("\n")
+        # aiohttp errors carry the request URL, and with it the full VIN.
+        err = mask_vins(message + ": " + str(exception).rstrip("\n"))
         if err not in self._logged_errors:
             self._logged_errors.add(err)
-            _LOGGER.error(err, exc_info=True)
+            _LOGGER.error("%s", err)
+            _LOGGER.debug(
+                "%s", mask_vins("".join(traceback.format_exception(exception)))
+            )
 
     async def update_vehicle_statusreport(self):
         if not self.support_status_report:
