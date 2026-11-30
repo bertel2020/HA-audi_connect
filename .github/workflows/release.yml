@@ -66,3 +66,14 @@ jobs:
           bodyFile: ${{ runner.temp }}/release-notes.md
           draft: false
           prerelease: false
+
+      - name: Attach the HACS ZIP to the release
+        if: ${{steps.semantic_release_info.outputs.version != ''}}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.semantic_release_info.outputs.git_tag }}
+        run: |
+          # HACS (zip_release) installs this asset; its download count is the
+          # number shown in the HACS "Downloads" column.
+          (cd custom_components/ha_audi_connect && zip -r -q "$GITHUB_WORKSPACE/ha_audi_connect.zip" . -x "*__pycache__*" "*.pyc")
+          gh release upload "$TAG" "ha_audi_connect.zip" --clobber
