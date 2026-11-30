@@ -308,6 +308,24 @@ class AudiConnectAccount:
             for listener in self._update_listeners:
                 listener()
 
+            # Per-vehicle errors are swallowed, so without this check the poll
+            # would count as successful while no vehicle delivered any data and
+            # every entity kept showing stale values as available.
+            polled = [
+                v
+                for v in self._vehicles
+                if v.vin not in self._excluded_vins
+                and (vinlist is None or v.vin in vinlist)
+            ]
+            if polled and not any(
+                getattr(v, "statusreport_ok", True) for v in polled
+            ):
+                _LOGGER.warning(
+                    "No vehicle returned a usable status report; "
+                    "marking the update as failed"
+                )
+                return False
+
             # TR/2021-12-01: do not set to False as refresh_token is used
             # self._loggedin = False
 

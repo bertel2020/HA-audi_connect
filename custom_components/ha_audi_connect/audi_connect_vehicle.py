@@ -34,6 +34,9 @@ class AudiConnectVehicle(AudiVehicleProperties):
         # connection), so the account re-logs in. Other partial failures
         # (429, 5xx, bad data) must not trigger a login with token rotation.
         self.needs_relogin = False
+        # False when the last status report poll did not deliver usable data;
+        # the account fails the whole poll if that holds for every vehicle.
+        self.statusreport_ok = True
 
         self.support_status_report = True
         self.support_position = True
@@ -143,8 +146,10 @@ class AudiConnectVehicle(AudiVehicleProperties):
 
     async def update_vehicle_statusreport(self):
         if not self.support_status_report:
+            self.statusreport_ok = True
             return
 
+        self.statusreport_ok = False
         try:
             status = await self._audi_service.get_stored_vehicle_data(self._vehicle.vin)
             # #793: on a CARIAD outage this comes back 200, but every job is an
@@ -209,6 +214,8 @@ class AudiConnectVehicle(AudiVehicleProperties):
             # partial response; the global latest timestamp is not their age.
             for state in status.states:
                 self._vehicle.state[state["name"]] = state["value"]
+
+            self.statusreport_ok = True
 
         except builtins.TimeoutError:
             raise
