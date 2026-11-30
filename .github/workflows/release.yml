@@ -7,8 +7,11 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
+  validate:
+    uses: ./.github/workflows/validate.yml
+
   build:
-    needs: test
+    needs: [test, validate]
     runs-on: ubuntu-latest
     # Pushing the version commit and tag, and creating the release, need write
     # access; the repository default is read-only.
@@ -36,7 +39,7 @@ jobs:
           sed -i "s/\"version\": \".*\"/\"version\": \"${VERSION}\"/g" custom_components/ha_audi_connect/manifest.json
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add -A
+          git add custom_components/ha_audi_connect/manifest.json
           git commit -m "chore: bumping version to ${VERSION}"
           git tag "${GIT_TAG}"
 
@@ -55,6 +58,14 @@ jobs:
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes.md"
           cat .github/release-footer.md >> "$RUNNER_TEMP/release-notes.md"
 
+      - name: Build the HACS ZIP
+        if: ${{steps.semantic_release_info.outputs.version != ''}}
+        run: |
+          # HACS (zip_release) installs this asset; its download count is the
+          # number shown in the HACS "Downloads" column. Built before the release
+          # is published, so there is no window in which the release has no asset.
+          (cd custom_components/ha_audi_connect && zip -r -q "$GITHUB_WORKSPACE/ha_audi_connect.zip" . -x "*__pycache__*" "*.pyc")
+
       - name: Create GitHub Release
         if: ${{steps.semantic_release_info.outputs.version != ''}}
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
@@ -64,16 +75,6 @@ jobs:
           tag: ${{ steps.semantic_release_info.outputs.git_tag }}
           name: ${{ steps.semantic_release_info.outputs.git_tag }}
           bodyFile: ${{ runner.temp }}/release-notes.md
+          artifacts: ha_audi_connect.zip
           draft: false
           prerelease: false
-
-      - name: Attach the HACS ZIP to the release
-        if: ${{steps.semantic_release_info.outputs.version != ''}}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.semantic_release_info.outputs.git_tag }}
-        run: |
-          # HACS (zip_release) installs this asset; its download count is the
-          # number shown in the HACS "Downloads" column.
-          (cd custom_components/ha_audi_connect && zip -r -q "$GITHUB_WORKSPACE/ha_audi_connect.zip" . -x "*__pycache__*" "*.pyc")
-          gh release upload "$TAG" "ha_audi_connect.zip" --clobber

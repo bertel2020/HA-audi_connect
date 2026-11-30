@@ -2,12 +2,32 @@ name: Test
 
 on:
   push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
   # Called by the release workflow, so nothing is released from a red tree.
   workflow_call:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Lint
+        run: pipx run ruff check custom_components tests
+
   pytest:
     runs-on: ubuntu-latest
     steps:
