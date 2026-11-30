@@ -344,5 +344,55 @@
         "default": "mdi:radiator"
       }
     }
+  },
+  "services": {
+    "probe_api_paths": {
+      "service": "mdi:api"
+    },
+    "refresh_cloud_data": {
+      "service": "mdi:cloud-refresh"
+    },
+    "refresh_vehicle_data": {
+      "service": "mdi:car-connected"
+    },
+    "probe_api": {
+      "service": "mdi:api"
+    },
+    "execute_vehicle_action": {
+      "service": "mdi:car-cog"
+    },
+    "start_climate_control": {
+      "service": "mdi:air-conditioner"
+    },
+    "start_auxiliary_heating": {
+      "service": "mdi:radiator"
+    },
+    "set_location_charge_target": {
+      "service": "mdi:ev-station"
+    },
+    "set_charge_mode": {
+      "service": "mdi:ev-plug-type2"
+    },
+    "set_target_soc": {
+      "service": "mdi:battery-charging-80"
+    },
+    "start_engine": {
+      "service": "mdi:engine"
+    },
+    "stop_engine": {
+      "service": "mdi:engine-off"
+    },
+    "test_climatisation_write": {
+      "service": "mdi:test-tube"
+    },
+    "create_climatisation_timer": {
+      "service": "mdi:timer-plus-outline"
+    },
+    "delete_climatisation_timer": {
+      "service": "mdi:timer-remove-outline"
+    },
+    "set_climatisation_timer_enabled": {
+      "service": "mdi:timer-cog-outline"
+    }
   }
 }

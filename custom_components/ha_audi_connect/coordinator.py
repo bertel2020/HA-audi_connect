@@ -41,6 +41,8 @@ class AudiDataUpdateCoordinator(DataUpdateCoordinator[list[Any]]):
         # A successful cloud poll is NOT a guarantee of new car telemetry.
         self.last_cloud_poll_attempt: datetime | None = None
         self.last_cloud_poll_success: datetime | None = None
+        # In how many polls in a row a known device's car was absent from the list.
+        self.missing_vin_polls: dict[str, int] = {}
 
     async def _async_update_data(self) -> list[Any]:
         self.last_cloud_poll_attempt = datetime.now(UTC)

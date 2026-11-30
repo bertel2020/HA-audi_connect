@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import AudiRuntimeData
 from .audi_entity import AudiEntity, entity_unique_id, should_create_entity
 from .coordinator import AudiDataUpdateCoordinator
-from .freshness import vehicle_age_minutes, vehicle_freshness
+from .freshness import vehicle_freshness
 
 # Read-only: the coordinator fetches, so the entities never need to queue.
 PARALLEL_UPDATES = 0
@@ -98,7 +98,6 @@ class AudiDeviceTracker(AudiEntity, TrackerEntity):
             "position_captured_at": (
                 captured.isoformat() if hasattr(captured, "isoformat") else None
             ),
-            "position_age_minutes": vehicle_age_minutes(captured),
             "position_freshness": vehicle_freshness(captured),
             "model": f"{self._vehicle.model or 'Unknown'}/{self._vehicle.title}",
             "model_year": getattr(self._vehicle, "model_year", None),

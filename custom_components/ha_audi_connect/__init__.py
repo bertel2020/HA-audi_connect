@@ -78,6 +78,9 @@ from .diagnostics_payload import redact
 
 _LOGGER = logging.getLogger(__name__)
 
+# Polls in a row a car must be missing from before its device is removed.
+ORPHAN_DEVICE_POLLS = 3
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -448,6 +451,13 @@ def _async_cleanup_orphaned_devices(
     device_registry = dr.async_get(hass)
     devices = dr.async_entries_for_config_entry(device_registry, config_entry.entry_id)
 
+    # A car missing from one poll may just be a partial answer from Audi, and
+    # removing its device would drop the user's renames and areas. Remove it
+    # only once it has been missing from several polls in a row.
+    missing: dict[str, int] | None = getattr(
+        runtime_data.coordinator, "missing_vin_polls", None
+    )
+
     for device_entry in devices:
         device_vin: str | None = None
         for domain, identifier in device_entry.identifiers:
@@ -455,12 +465,23 @@ def _async_cleanup_orphaned_devices(
                 device_vin = identifier
                 break
 
-        if device_vin is not None and device_vin.lower() not in active_vins:
-            _LOGGER.info(
-                "Removing orphaned device %s (VIN no longer active)",
-                device_entry.id,
-            )
-            device_registry.async_remove_device(device_entry.id)
+        if device_vin is None:
+            continue
+        key = device_vin.lower()
+        if key in active_vins:
+            if missing is not None:
+                missing.pop(key, None)
+            continue
+        if missing is not None:
+            missing[key] = missing.get(key, 0) + 1
+            if missing[key] < ORPHAN_DEVICE_POLLS:
+                continue
+            missing.pop(key, None)
+        _LOGGER.info(
+            "Removing orphaned device %s (VIN no longer active)",
+            device_entry.id,
+        )
+        device_registry.async_remove_device(device_entry.id)
 
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
@@ -506,6 +527,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         await coordinator.async_config_entry_first_refresh()
 
     _async_cleanup_orphaned_devices(hass, config_entry)
+    config_entry.async_on_unload(
+        coordinator.async_add_listener(
+            lambda: _async_cleanup_orphaned_devices(hass, config_entry)
+        )
+    )
     # Entity ids are built from en.json; read it off the event loop once so the
     # cached lookup is already warm when the platforms add their entities.
     await hass.async_add_executor_job(_english_entity_names)

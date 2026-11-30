@@ -115,7 +115,7 @@ SERVICE_START_CLIMATE_CONTROL_SCHEMA = vol.Schema(
         vol.Optional(CONF_CLIMATE_SEAT_RL): cv.boolean,
         vol.Optional(CONF_CLIMATE_SEAT_RR): cv.boolean,
         vol.Optional(CONF_CLIMATE_AT_UNLOCK): cv.boolean,
-        vol.Optional(CONF_CLIMATE_MODE): cv.string,
+        vol.Optional(CONF_CLIMATE_MODE): vol.In(["comfort", "economy"]),
     }
 )
 
@@ -569,11 +569,15 @@ class AudiAccount(AudiConnectObserver):
             if self._refresh_callback:
                 await self._refresh_callback()
 
-    async def refresh_vehicle_data(self, vin: str) -> None:
-        """Refresh data for a specific vehicle by VIN."""
-        await self._refresh_vehicle_data(vin.lower())
+    async def refresh_vehicle_data(self, vin: str) -> bool | str:
+        """Refresh data for a specific vehicle by VIN.
 
-    async def _refresh_vehicle_data(self, vin: str) -> None:
+        True when the request went out, ``"disabled"`` when the car has no such
+        service, False when it failed.
+        """
+        return await self._refresh_vehicle_data(vin.lower())
+
+    async def _refresh_vehicle_data(self, vin: str) -> bool | str:
         redacted_vin = "*" * (len(vin) - 4) + vin[-4:]
         result = await self.connection.refresh_vehicle_data(vin)
 
@@ -592,6 +596,7 @@ class AudiAccount(AudiConnectObserver):
         await asyncio.sleep(update_sleep)
         if self._refresh_callback:
             await self._refresh_callback()
+        return result
 
 
 __all__ = [

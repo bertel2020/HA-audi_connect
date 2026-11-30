@@ -229,8 +229,9 @@ class AudiConnectVehicle(AudiVehicleProperties):
                 # next poll normally recovers. Logged at debug like the other
                 # endpoints, not as an error, to avoid noise.
                 _LOGGER.debug(
-                    "Received status 502 while obtaining the vehicle status report "
+                    "Received status %s while obtaining the vehicle status report "
                     "of %s. This is typically transient and may resolve on its own.",
+                    resp_exception.status,
                     self._redacted_vin,
                 )
             else:
