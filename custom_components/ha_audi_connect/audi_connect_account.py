@@ -316,7 +316,9 @@ class AudiConnectAccount:
                 self._vehicles = []
                 for vehicle in self._audi_vehicles:
                     if vehicle.vin and vehicle.vin.lower() in self._excluded_vins:
-                        _LOGGER.debug("Skipping excluded vehicle VIN: %s", mask_vins(vehicle.vin))
+                        _LOGGER.debug(
+                            "Skipping excluded vehicle VIN: %s", mask_vins(vehicle.vin)
+                        )
                         continue
                     await self.add_or_update_vehicle(vehicle, vinlist)
 
@@ -332,9 +334,7 @@ class AudiConnectAccount:
                 if v.vin not in self._excluded_vins
                 and (vinlist is None or v.vin in vinlist)
             ]
-            if polled and not any(
-                getattr(v, "statusreport_ok", True) for v in polled
-            ):
+            if polled and not any(getattr(v, "statusreport_ok", True) for v in polled):
                 _LOGGER.warning(
                     "No vehicle returned a usable status report; "
                     "marking the update as failed"
@@ -687,7 +687,8 @@ class AudiConnectAccount:
         longitude = (position or {}).get("longitude")
         if latitude is None or longitude is None:
             _LOGGER.warning(
-                "Cannot honk for %s: the car has not reported a position", mask_vins(vin)
+                "Cannot honk for %s: the car has not reported a position",
+                mask_vins(vin),
             )
             return False
 

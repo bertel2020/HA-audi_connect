@@ -101,6 +101,7 @@ _SPIN_VALIDATOR = vol.All(
     vol.Any("", vol.Match(r"^\d{4}$")),
 )
 
+
 class AudiConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 3
 

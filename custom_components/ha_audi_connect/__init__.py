@@ -294,9 +294,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             if not _PROBE_PATH.fullmatch(path) or ".." in path:
                 raise request_error("probe_path_invalid")
             # Braces end up in str.format; only {vin} on a bff/ path is meant.
-            if path.replace("{vin}", "").count("{") or "}" in path.replace(
-                "{vin}", ""
-            ):
+            if path.replace("{vin}", "").count("{") or "}" in path.replace("{vin}", ""):
                 raise request_error("probe_path_invalid")
             if "{vin}" in path and not path.startswith("bff/"):
                 raise request_error("probe_path_invalid")

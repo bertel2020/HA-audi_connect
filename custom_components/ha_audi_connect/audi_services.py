@@ -553,7 +553,9 @@ class AudiService(AudiAuthMixin):
                         "mal-", "fal-"
                     )
         except Exception:  # noqa: BLE001 - the static default stays in place
-            _LOGGER.debug("HOME REGION: lookup failed, keeping the default", exc_info=True)
+            _LOGGER.debug(
+                "HOME REGION: lookup failed, keeping the default", exc_info=True
+            )
 
     async def _get_home_region(self, vin: str):
         if self._homeRegion.get(vin) is not None:
