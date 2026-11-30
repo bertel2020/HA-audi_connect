@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
@@ -18,6 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import AudiRuntimeData
 from .errors import command_error
 from .audi_entity import (
+    ASSUMED_VALUE_TTL,
     AudiEntity,
     entity_unique_id,
     is_entity_supported,
@@ -272,6 +274,7 @@ class AudiSwitch(AudiEntity, SwitchEntity):
         self.entity_description = description
         self._attr_unique_id = entity_unique_id(vehicle, "switch", description.key)
         self._assumed: bool | None = None
+        self._assumed_at = 0.0
         self._reported_at_write: bool | None = None
 
     def _reported(self) -> bool:
@@ -281,7 +284,12 @@ class AudiSwitch(AudiEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         if self._assumed is not None:
-            return self._assumed
+            # The car may take the write and never act on it; do not keep
+            # showing the guess for longer than the other assumed values.
+            if time.monotonic() - self._assumed_at < ASSUMED_VALUE_TTL:
+                return self._assumed
+            self._assumed = None
+            self._reported_at_write = None
         return self._reported()
 
     @callback
@@ -312,6 +320,7 @@ class AudiSwitch(AudiEntity, SwitchEntity):
         # entity still showed off.
         self._reported_at_write = self._reported()
         self._assumed = target
+        self._assumed_at = time.monotonic()
         self.async_write_ha_state()
         await self._refresh_after_command(started)
 

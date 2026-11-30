@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import time
 from typing import Any
 
 from homeassistant.components.climate import (
@@ -19,7 +20,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import AudiRuntimeData
 from .errors import command_error
-from .audi_entity import AudiEntity, entity_unique_id, should_create_entity
+from .audi_entity import ASSUMED_VALUE_TTL, AudiEntity, entity_unique_id, should_create_entity
 from .const import CLIMATISATION_NO_READING_STATES, CLIMATISATION_OFF_STATES
 from .coordinator import AudiDataUpdateCoordinator
 
@@ -97,6 +98,7 @@ class AudiClimate(AudiEntity, ClimateEntity, RestoreEntity):
         # what it reported when we asked.
         self._requested_temperature: float | None = None
         self._reported_at_request: float | None = None
+        self._requested_at = 0.0
 
     @property
     def _reported_temperature(self) -> float | None:
@@ -131,7 +133,10 @@ class AudiClimate(AudiEntity, ClimateEntity, RestoreEntity):
         """What we just asked for, until the car reports a change; else the car's."""
         reported = self._reported_temperature
         if self._requested_temperature is not None:
-            if reported == self._reported_at_request:
+            if (
+                reported == self._reported_at_request
+                and time.monotonic() - self._requested_at < ASSUMED_VALUE_TTL
+            ):
                 return self._requested_temperature
             self._requested_temperature = None
         if reported is not None:
@@ -216,10 +221,31 @@ class AudiClimate(AudiEntity, ClimateEntity, RestoreEntity):
     async def async_set_temperature(self, **kwargs: Any) -> None:
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
+        previous = (
+            self._attr_native_target_temperature,
+            self._requested_temperature,
+            self._reported_at_request,
+            self._requested_at,
+        )
         self._attr_native_target_temperature = float(temperature)
         self._requested_temperature = float(temperature)
         self._reported_at_request = self._reported_temperature
+        self._requested_at = time.monotonic()
         self.async_write_ha_state()
+        try:
+            await self._send_temperature(float(temperature))
+        except Exception:
+            # The car did not take it: do not keep showing it as requested.
+            (
+                self._attr_native_target_temperature,
+                self._requested_temperature,
+                self._reported_at_request,
+                self._requested_at,
+            ) = previous
+            self.async_write_ha_state()
+            raise
+
+    async def _send_temperature(self, temperature: float) -> None:
         connection = self.coordinator.account.connection
         service = getattr(connection, "_audi_service", None)
         # Stopped: store it in the car, which is what the myAudi app does. This
