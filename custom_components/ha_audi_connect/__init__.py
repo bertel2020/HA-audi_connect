@@ -475,7 +475,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     # Always: the platforms create their entities from the vehicles this poll
     # finds, so skipping it (the former "Cloud Update at Startup" option) left a
     # set-up entry with no entities and no way to add them later.
-    await coordinator.async_config_entry_first_refresh()
+    # One login attempt only: if Audi is unreachable, Home Assistant retries the
+    # setup with its own back-off instead of this blocking for the retry sleeps.
+    with account.connection.single_login_attempt():
+        await coordinator.async_config_entry_first_refresh()
 
     _async_cleanup_orphaned_devices(hass, config_entry)
     # Entity ids are built from en.json; read it off the event loop once so the

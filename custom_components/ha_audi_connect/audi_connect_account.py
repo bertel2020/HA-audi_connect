@@ -4,7 +4,8 @@ import asyncio
 import logging
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from aiohttp import ClientConnectionError, ClientResponseError, ClientSession
@@ -216,6 +217,20 @@ class AudiConnectAccount:
                 self._sync_refresh_token()
             if refreshed:
                 self._logintime = time.time()
+
+    @contextmanager
+    def single_login_attempt(self) -> Iterator[None]:
+        """Make one login attempt per call instead of retrying with a back-off.
+
+        Setup uses this: Home Assistant retries a failed setup itself, with its
+        own back-off, so sleeping here only stretches the startup.
+        """
+        previous = self._connect_retries
+        self._connect_retries = 1
+        try:
+            yield
+        finally:
+            self._connect_retries = previous
 
     async def _login_locked(self):
         for i in range(self._connect_retries):
