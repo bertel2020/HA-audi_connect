@@ -18,6 +18,7 @@ from .audi_connect_account import (
     AudiConnectObserver,
 )
 from .audi_models import VehicleData
+from .util import mask_vins
 from .vehicle_controls import engine_start_stop_supported
 from .const import (
     CONF_ACTION,
@@ -243,6 +244,7 @@ class AudiAccount(AudiConnectObserver):
     def __init__(self, hass: HomeAssistant, config_entry: Any) -> None:
         self.hass = hass
         self.config_entry = config_entry
+        self._pending_refreshes = 0
         self.config_vehicles: list[VehicleData] = []
         self._known_vehicle_vins: set[str] = set()
         self._refresh_callback: Callable[[], Any] | None = None
@@ -509,6 +511,42 @@ class AudiAccount(AudiConnectObserver):
             raise command_error("engine_stop_failed")
 
     async def handle_notification(self, vin: str, action: str) -> None:
+        """Schedule the follow-up refresh and return at once.
+
+        The wait before the refresh and the refresh itself can take minutes. They
+        used to run inside the service or entity call, which kept the call (and
+        every other command queued behind PARALLEL_UPDATES) blocked. As a
+        background task of the config entry it is also cancelled on unload.
+        """
+        self._pending_refreshes += 1
+        self.config_entry.async_create_background_task(
+            self.hass,
+            self._refresh_after_action(vin, action),
+            name=f"{DOMAIN} refresh after {action}",
+        )
+
+    @property
+    def refresh_pending(self) -> bool:
+        """True while a follow-up refresh scheduled by a command has not run yet."""
+        return self._pending_refreshes > 0
+
+    async def _refresh_after_action(self, vin: str, action: str) -> None:
+        try:
+            try:
+                await self._handle_notification(vin, action)
+            finally:
+                self._pending_refreshes -= 1
+        except asyncio.CancelledError:
+            raise
+        except Exception as ex:  # noqa: BLE001 - a refresh must never go unnoticed
+            _LOGGER.warning(
+                "Cloud refresh failed after %s for %s: %s",
+                action,
+                mask_vins(vin),
+                ex,
+            )
+
+    async def _handle_notification(self, vin: str, action: str) -> None:
         if self.config_entry.options.get(CONF_REFRESH_AFTER_ACTION, False):
             await self._refresh_vehicle_data(vin)
         else:

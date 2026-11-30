@@ -236,6 +236,10 @@ class AudiEntity(CoordinatorEntity[AudiDataUpdateCoordinator]):
         right after the first. A poll that began after the command started is
         that refresh, so nothing more is asked for.
         """
+        # The account refreshes in the background after a command; asking now
+        # would poll before the car has had time to take the command.
+        if getattr(self.coordinator.account, "refresh_pending", False) is True:
+            return
         attempt = getattr(self.coordinator, "last_cloud_poll_attempt", None)
         if isinstance(attempt, datetime) and attempt >= started:
             return
