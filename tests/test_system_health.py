@@ -24,9 +24,9 @@ def _entry(
 ):
     api = SimpleNamespace(vcf_remaining_calls=limit)
     connection = SimpleNamespace(
-        _loggedin=logged_in,
+        logged_in=logged_in,
         vehicles=[object()] * vehicles,
-        _audi_service=SimpleNamespace(_api=api),
+        api=api,
     )
     runtime = SimpleNamespace(
         account=SimpleNamespace(connection=connection),

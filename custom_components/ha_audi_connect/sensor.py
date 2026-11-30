@@ -1045,7 +1045,7 @@ class AudiApiRateLimitSensor(AudiEntity, RestoreSensor):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        api = self.coordinator.account.connection._audi_service._api
+        api = self.coordinator.account.connection.api
         if api.vcf_remaining_calls is not None:
             return
 
@@ -1068,14 +1068,14 @@ class AudiApiRateLimitSensor(AudiEntity, RestoreSensor):
 
     @property
     def native_value(self) -> int | None:
-        api = self.coordinator.account.connection._audi_service._api
+        api = self.coordinator.account.connection.api
         if api.vcf_remaining_calls is not None:
             return api.vcf_remaining_calls
         return self._restored_native_value
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        api = self.coordinator.account.connection._audi_service._api
+        api = self.coordinator.account.connection.api
         if api.vcf_remaining_calls_last_observed is not None:
             return {
                 "last_observed": api.vcf_remaining_calls_last_observed.isoformat(),

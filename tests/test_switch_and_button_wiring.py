@@ -100,7 +100,7 @@ class _Vehicle:
         impaired=(),
         auth0=True,
     ):
-        self._audi_service = type("Svc", (), {"_spin": spin, "_uses_auth0": auth0})()
+        self._audi_service = type("Svc", (), {"has_spin": bool(spin), "uses_auth0": auth0})()
         if car_type is not None:
             self.car_type = car_type
         self.model = model

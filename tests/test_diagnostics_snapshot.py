@@ -101,8 +101,9 @@ class TestSnapshot(TestCase):
                     vcf_remaining_calls_last_observed=None,
                 )
                 connection = NS(
-                    _loggedin=True,
-                    _audi_service=NS(uses_auth0=True, _api=api),
+                    logged_in=True,
+                    service=NS(uses_auth0=True),
+                    api=api,
                     vehicles=[car],
                 )
                 coordinator = NS(

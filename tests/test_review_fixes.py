@@ -79,7 +79,7 @@ def test_an_empty_spin_does_not_count_as_configured():
     from custom_components.ha_audi_connect.lock import _spin_configured
 
     def car(spin):
-        return SimpleNamespace(_audi_service=SimpleNamespace(_spin=spin))
+        return SimpleNamespace(_audi_service=SimpleNamespace(has_spin=bool(spin)))
 
     assert _spin_configured(car("1234")) is True
     assert _spin_configured(car("")) is False

@@ -47,7 +47,7 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
         coordinator = runtime_data.coordinator
 
         # Authentication status
-        if not account.connection._loggedin:
+        if not account.connection.logged_in:
             all_logged_in = False
 
         # Vehicle count
@@ -64,7 +64,7 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
             api_levels.append(str(api_level))
 
         # Rate limit from Vcf-Remaining-Calls header
-        rate_limit = account.connection._audi_service._api.vcf_remaining_calls
+        rate_limit = account.connection.api.vcf_remaining_calls
         if rate_limit is not None:
             min_rate_limit = (
                 min(min_rate_limit, rate_limit)

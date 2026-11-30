@@ -42,7 +42,7 @@ def two_door(payload, lock_status="locked"):
 
 class _Service:
     def __init__(self, spin):
-        self._spin = spin
+        self.has_spin = bool(spin)
 
 
 class _Stub:

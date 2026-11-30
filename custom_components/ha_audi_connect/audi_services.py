@@ -130,6 +130,11 @@ class AudiService(AudiAuthMixin):
         request_id = await self.request_current_vehicle_data(vin.upper())
         await self.check_bff_request_succeeded(vin, request_id)
 
+    @property
+    def has_spin(self) -> bool:
+        """True when an S-PIN is configured (never exposes the PIN itself)."""
+        return bool(self._spin)
+
     async def request_current_vehicle_data(self, vin: str):
         data = await self._api.post(
             self._get_cariad_url_for_vin(vin, "vehiclewakeup"),

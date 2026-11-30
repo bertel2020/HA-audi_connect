@@ -176,6 +176,21 @@ class AudiConnectAccount:
         return status
 
     @property
+    def logged_in(self) -> bool:
+        """True while a session is established (not proof a command is allowed)."""
+        return self._loggedin
+
+    @property
+    def service(self) -> AudiService:
+        """The service layer, for read-only status such as the Auth0 flag."""
+        return self._audi_service
+
+    @property
+    def api(self) -> AudiAPI:
+        """The HTTP client, for its rate limit counters and diagnostic events."""
+        return self._api
+
+    @property
     def vehicles(self) -> list[AudiConnectVehicle]:
         """Return the list of discovered vehicles."""
         return self._vehicles

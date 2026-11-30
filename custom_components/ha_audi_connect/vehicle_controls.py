@@ -18,7 +18,7 @@ def engine_start_stop_supported(vehicle: Any) -> bool:
     This does not infer remote-start support from combustion or S-PIN alone.
     """
     service = getattr(vehicle, "_audi_service", None)
-    if not getattr(service, "_spin", None):
+    if not getattr(service, "has_spin", False):
         return False
 
     model_terms = [
@@ -57,6 +57,4 @@ def engine_start_stop_supported(vehicle: Any) -> bool:
     # but never extend that fallback to newer Auth0 sessions.
     service = getattr(vehicle, "_audi_service", None)
     uses_auth0 = getattr(service, "uses_auth0", None)
-    if uses_auth0 is None:
-        uses_auth0 = getattr(service, "_uses_auth0", None)
     return uses_auth0 is False

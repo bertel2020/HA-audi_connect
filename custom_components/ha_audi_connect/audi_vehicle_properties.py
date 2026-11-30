@@ -900,7 +900,7 @@ class AudiVehicleProperties:
         function, which is always truthy, and created the lock on every car
         including those with no S-PIN and no way to know the state (#861)."""
         return bool(
-            self._audi_service._spin
+            self._audi_service.has_spin
             and (self.door_lock_status_supported or self.doors_trunk_status_supported)
         )
 

@@ -203,14 +203,14 @@ async def async_get_config_entry_diagnostics(
     account = runtime.account
     connection = account.connection
     coordinator = runtime.coordinator
-    service = connection._audi_service
-    api = service._api
+    service = connection.service
+    api = connection.api
     uses_auth0 = bool(getattr(service, "uses_auth0", False))
     vehicles = list(getattr(connection, "vehicles", []))
     # Never include coordinator.last_exception: it may contain a URL with a VIN.
     result["runtime"] = {
         "session_established_not_command_authorized": bool(
-            getattr(connection, "_loggedin", False)
+            getattr(connection, "logged_in", False)
         ),
         "uses_auth0": uses_auth0,
         "last_update_success": bool(getattr(coordinator, "last_update_success", False)),
