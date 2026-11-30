@@ -221,6 +221,12 @@ class AudiConfigFlow(ConfigFlow, domain=DOMAIN):
         known = (self._reauth_entry.unique_id or "").lower()
         if not known or (email_only and "@" not in known):
             return False
+        # A token's identifier is the e-mail claim when the token has one and
+        # the opaque subject otherwise. An entry made with a user name holds an
+        # e-mail, so a subject can never equal it: that says nothing about which
+        # account signed in, and must not abort the reauth.
+        if not email_only and ("@" in known) != ("@" in identifier):
+            return False
         return identifier.lower() != known
 
     async def _finish_password_login(

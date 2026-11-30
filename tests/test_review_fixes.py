@@ -334,3 +334,14 @@ def test_preheater_duration_without_a_state_report_is_none():
     car = vehicle_with({"preheaterState": {}})
     assert car.preheater_duration is None
     assert car.preheater_remaining is None
+
+
+def test_token_reauth_with_a_subject_does_not_abort_an_email_entry():
+    import asyncio
+    from types import SimpleNamespace
+
+    flow = _reauth_flow("owner@example.com")
+    flow._connection = SimpleNamespace(
+        refresh_token="t", account_identifier=lambda: "auth0|a1b2c3"
+    )
+    assert asyncio.run(flow._finish_token_login())["reason"] != "wrong_account"
