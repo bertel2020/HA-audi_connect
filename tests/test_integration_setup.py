@@ -324,7 +324,10 @@ def _probe(monkeypatch, **data):
     hass, registered = _registering_hass()
     hass.config_entries.async_entries = lambda domain: [entry]
     integration._async_register_services(hass)
-    call = SimpleNamespace(data={"device_id": "dev", **data})
+    # No user id: a call from the system itself, which the admin check lets through.
+    call = SimpleNamespace(
+        data={"device_id": "dev", **data}, context=SimpleNamespace(user_id=None)
+    )
     return account, registered["probe_api"][0], hass, call
 
 
