@@ -113,11 +113,7 @@ def _warning_light_attrs(vehicle: Any) -> dict[str, Any] | None:
     keep = (str, int, float, bool)
     return {
         "warnings": [
-            {
-                k: v
-                for k, v in item.items()
-                if k != "icon" and isinstance(v, keep)
-            }
+            {k: v for k, v in item.items() if k != "icon" and isinstance(v, keep)}
             for item in lights[:20]
         ]
     }

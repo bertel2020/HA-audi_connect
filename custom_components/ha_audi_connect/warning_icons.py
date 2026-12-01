@@ -43,9 +43,7 @@ class WarningIconStore:
         data = await self._store.async_load()
         icons = data.get("icons") if isinstance(data, dict) else None
         if isinstance(icons, dict):
-            self._icons = {
-                k: v for k, v in icons.items() if _valid(k, v)
-            }
+            self._icons = {k: v for k, v in icons.items() if _valid(k, v)}
 
     @property
     def icons(self) -> dict[str, str]:
