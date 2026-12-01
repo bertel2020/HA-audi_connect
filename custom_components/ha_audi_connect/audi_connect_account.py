@@ -61,6 +61,9 @@ class AudiConnectAccount:
         self._api = AudiAPI(session)
         self._api.raw_logging = raw_logging
         self._audi_service = AudiService(self._api, country, spin, api_level)
+        # Charging and climatisation commands return once Audi accepted them; the
+        # slow confirmation runs in the background.
+        self._audi_service.confirm_in_background = True
 
         # Either a device-code refresh token (Europe) or username/password
         # (regions where Audi has not enforced Play Integrity attestation).
@@ -179,6 +182,12 @@ class AudiConnectAccount:
     def logged_in(self) -> bool:
         """True while a session is established (not proof a command is allowed)."""
         return self._loggedin
+
+    def set_confirmation_callback(
+        self, callback: Callable[[str, str, str], Any] | None
+    ) -> None:
+        """Be told (vin, action, outcome) when a background confirmation ends."""
+        self._audi_service.on_confirmation_done = callback
 
     @property
     def service(self) -> AudiService:

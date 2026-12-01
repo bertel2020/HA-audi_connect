@@ -7,6 +7,7 @@
 ## Unreleased
 
 **New**
+- **Charging profiles:** A new charging profile with a charge target gets its entity with the next poll. Reloading the integration is no longer needed.
 - **Vehicle list:** It is read again once a day. When a car is added to or removed from the account, the entry reloads and creates the entities, so no manual reload is needed.
 
 **Changed**
@@ -15,7 +16,9 @@
 - **S-PIN:** The field is masked and must be four digits (or empty). The pre-heater reports a missing S-PIN straight away instead of sending `spin: null`.
 - **Timers:** The time must be `HH:MM` and is checked when the service is called.
 - **Dependencies:** `beautifulsoup4` is gone. Home Assistant pins an older version of it, so the requirement `>=4.15.0` could not be installed next to it.
-- **Commands:** The refresh after a command runs in the background. The service call returns once the car has confirmed the command and no longer blocks the commands queued behind it.
+- **Commands:** The refresh after a command runs in the background and no longer blocks the commands queued behind it.
+- **Charging and climate:** The command returns once Audi has accepted it. The car's confirmation (up to 15 s for charging, up to 80 s for climate) runs in the background. If the car rejects the command afterwards, a warning is logged and the entities read the state again. Before, the call itself reported that error.
+- **HTTP 429:** When Audi names a wait with `Retry-After`, the integration stops polling until then. The next scheduled poll is no earlier than that, and a poll inside the pause (button, command) keeps the old values instead of drawing another 429. The wait is capped at one hour.
 - **Position:** The device tracker's `position_age_minutes` attribute is gone. It changed on every poll and filled the database without a new measurement. `position_freshness` stays.
 - **Service `start_climate_control`:** `climatisation_mode` accepts only `comfort` or `economy`.
 - **Service icons:** The integration's services have icons.

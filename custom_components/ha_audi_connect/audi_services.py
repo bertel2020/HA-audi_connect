@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, UTC
+from collections.abc import Callable
 from typing import Any
 
 from aiohttp import ClientResponseError
@@ -119,6 +120,14 @@ class AudiService(AudiAuthMixin):
         self._client_id = ""
         self._authorizationServerBaseURLLive = ""
         self._api_level = api_level
+        # When True, the slow confirmation polls (charging, climatisation) run in
+        # the background and the command returns once Audi has accepted it.
+        # Off by default so a direct caller still gets a rejection as an error.
+        self.confirm_in_background = False
+        # Called as (vin, action, outcome) when a background confirmation ends;
+        # outcome is "confirmed", "unconfirmed" or "rejected".
+        self.on_confirmation_done: Callable[[str, str, str], Any] | None = None
+        self._confirmations: set[asyncio.Task[None]] = set()
 
         if self._api_level is None:
             self._api_level = DEFAULT_API_LEVEL
@@ -842,7 +851,7 @@ class AudiService(AudiAuthMixin):
         self, vin: str, action: str, request_id: str
     ) -> None:
         """Confirm a charging command. Thin wrapper kept for its call sites."""
-        await self._confirm_vehicle_request(
+        await self._confirm(
             vin,
             action,
             request_id,
@@ -850,6 +859,61 @@ class AudiService(AudiAuthMixin):
             attempts=CHARGING_CONFIRM_ATTEMPTS,
             sleep=CHARGING_CONFIRM_SLEEP,
         )
+
+    async def _confirm(
+        self, vin: str, action: str, request_id: str, **options: Any
+    ) -> None:
+        """Confirm a command now, or in the background when that is switched on.
+
+        In the background the caller returns as soon as Audi accepted the
+        command. The outcome is logged, and ``on_confirmation_done`` lets the
+        integration refresh its state, which also undoes a value assumed too early.
+        """
+        if not self.confirm_in_background:
+            await self._confirm_vehicle_request(vin, action, request_id, **options)
+            return
+        task = asyncio.get_running_loop().create_task(
+            self._confirm_and_report(vin, action, request_id, options),
+            name=f"audi confirm {action}",
+        )
+        self._confirmations.add(task)
+        task.add_done_callback(self._confirmations.discard)
+
+    async def _confirm_and_report(
+        self, vin: str, action: str, request_id: str, options: dict[str, Any]
+    ) -> None:
+        noun = options.get("noun", "Charging")
+        try:
+            outcome = await self._confirm_vehicle_request(
+                vin, action, request_id, **options
+            )
+            outcome = outcome or "unconfirmed"
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - nobody is waiting on this task
+            outcome = "rejected"
+            _LOGGER.warning(
+                "%s %s failed after Audi had accepted it: %s",
+                noun,
+                action,
+                mask_vins(str(err)),
+            )
+        callback = self.on_confirmation_done
+        if callback is None:
+            return
+        try:
+            result = callback(vin, action, outcome)
+            if asyncio.iscoroutine(result):
+                await result
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Confirmation callback failed", exc_info=True)
+
+    def cancel_confirmations(self) -> None:
+        """Stop the confirmations still running, for unload."""
+        for task in list(self._confirmations):
+            task.cancel()
 
     async def _confirm_vehicle_request(
         self,
@@ -859,8 +923,10 @@ class AudiService(AudiAuthMixin):
         noun: str = "Charging",
         attempts: int = CHARGING_CONFIRM_ATTEMPTS,
         sleep: int = CHARGING_CONFIRM_SLEEP,
-    ) -> None:
+    ) -> str:
         """Poll pendingrequests until the car acts on the command.
+
+        Returns "confirmed" or "unconfirmed".
 
         Deliberately shorter than check_bff_request_succeeded (10 polls, 10s
         apart): every poll is an API call against a metered daily allowance, and
@@ -903,7 +969,7 @@ class AudiService(AudiAuthMixin):
                     break
                 if status == "successful":
                     _LOGGER.debug("%s %s confirmed by CARIAD", noun, action)
-                    return
+                    return "confirmed"
                 raise RuntimeError(
                     f"{noun} {action} rejected by the vehicle "
                     f"(confirmation state {str(status)[:32]})"
@@ -916,6 +982,7 @@ class AudiService(AudiAuthMixin):
             action,
             attempts * sleep,
         )
+        return "unconfirmed"
 
     async def get_charging_profiles_raw(self, vin: str) -> dict:
         """Fetch just the chargingProfiles job, unparsed.
@@ -1373,7 +1440,7 @@ class AudiService(AudiAuthMixin):
                     res = None
                 request_id = get_attr(res, "data.requestID")
                 if request_id:
-                    await self._confirm_vehicle_request(
+                    await self._confirm(
                         vin,
                         "stop",
                         request_id,
@@ -1565,7 +1632,7 @@ class AudiService(AudiAuthMixin):
             # switch command.
             request_id = get_attr(res, "data.requestID")
             if request_id is not None:
-                await self._confirm_vehicle_request(
+                await self._confirm(
                     vin,
                     "start",
                     request_id,

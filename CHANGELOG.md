@@ -7,6 +7,7 @@
 ## Unveröffentlicht
 
 **Neu**
+- **Ladeprofile:** Ein neues Ladeprofil mit Ladeziel bekommt beim nächsten Abruf seine Entität. Ein Neuladen der Integration ist nicht mehr nötig.
 - **Fahrzeugliste:** Sie wird einmal täglich neu gelesen. Kommt ein Auto im Konto hinzu oder fällt eines weg, lädt der Eintrag neu und legt die Entitäten an, statt dass dafür ein manuelles Neuladen nötig ist.
 
 **Geändert**
@@ -15,7 +16,9 @@
 - **S-PIN:** Das Feld ist maskiert und muss aus vier Ziffern bestehen (oder leer sein). Der Vorheizer meldet eine fehlende S-PIN gleich, statt `spin: null` zu senden.
 - **Timer:** Die Uhrzeit muss `HH:MM` entsprechen und wird schon beim Dienstaufruf geprüft.
 - **Abhängigkeiten:** `beautifulsoup4` entfällt. Home Assistant bindet eine ältere Version fest, die Anforderung `>=4.15.0` ließ sich daneben nicht installieren.
-- **Befehle:** Die Aktualisierung nach einem Befehl läuft im Hintergrund. Der Dienstaufruf kehrt zurück, sobald das Auto den Befehl bestätigt hat, und blockiert nicht mehr die Befehle dahinter.
+- **Befehle:** Die Aktualisierung nach einem Befehl läuft im Hintergrund und blockiert nicht mehr die Befehle dahinter.
+- **Laden und Klima:** Der Befehl kehrt zurück, sobald Audi ihn angenommen hat. Die Bestätigung durch das Auto (bis zu 15 s beim Laden, bis zu 80 s beim Klima) läuft im Hintergrund. Lehnt das Auto den Befehl danach ab, steht das als Warnung im Log, und die Entitäten lesen den Zustand neu. Bisher meldete der Aufruf diesen Fehler selbst.
+- **HTTP 429:** Nennt Audi mit `Retry-After` eine Wartezeit, ruft die Integration bis dahin nicht mehr ab. Der nächste planmäßige Abruf liegt frühestens danach, ein Abruf in der Pause (Taste, Befehl) behält die alten Werte, statt eine weitere 429 zu holen. Die Wartezeit ist auf eine Stunde begrenzt.
 - **Standort:** Das Attribut `position_age_minutes` des Geräte-Trackers entfällt. Es änderte sich bei jeder Abfrage und füllte die Datenbank ohne neuen Messwert. `position_freshness` bleibt.
 - **Dienst `start_climate_control`:** `climatisation_mode` akzeptiert nur `comfort` oder `economy`.
 - **Dienst-Symbole:** Die Dienste der Integration haben Symbole.

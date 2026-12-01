@@ -281,7 +281,20 @@ class AudiAccount(AudiConnectObserver):
             ),
         )
         self.connection.add_observer(self)
+        self.connection.set_confirmation_callback(self._confirmation_done)
         self.connection.set_refresh_token_listener(self._persist_refresh_token)
+
+    async def _confirmation_done(self, vin: str, action: str, outcome: str) -> None:
+        """A command's confirmation ended: read the car's state again.
+
+        Whatever the outcome, the entities then show what the car reports, which
+        also replaces a value assumed when the command was accepted.
+        """
+        _LOGGER.debug(
+            "Confirmation of %s for %s ended: %s", action, mask_vins(vin), outcome
+        )
+        if self._refresh_callback:
+            await self._refresh_callback()
 
     def set_refresh_callback(self, callback: Callable[[], Any]) -> None:
         self._refresh_callback = callback

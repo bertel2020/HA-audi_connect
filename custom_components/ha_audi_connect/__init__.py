@@ -517,6 +517,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     config_entry.async_on_unload(
         config_entry.add_update_listener(_async_update_listener)
     )
+    # Confirmations running in the background must not outlive the entry.
+    config_entry.async_on_unload(account.connection.service.cancel_confirmations)
 
     # Always: the platforms create their entities from the vehicles this poll
     # finds, so skipping it (the former "Cloud Update at Startup" option) left a
