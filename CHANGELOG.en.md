@@ -4,7 +4,7 @@
 
 `ha_audi_connect` starts at 1.0.0. The versions 2.x of the former integration `audiconnect` are on the [upstream releases page](https://github.com/audiconnect/audi_connect_ha/releases).
 
-## Unreleased
+## 1.2.0 – 2026-12-01
 
 **New**
 - **Charging profiles:** A new charging profile with a charge target gets its entity with the next poll. Reloading the integration is no longer needed.

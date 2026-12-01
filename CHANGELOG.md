@@ -4,7 +4,7 @@
 
 `ha_audi_connect` beginnt bei 1.0.0. Die Versionen 2.x der früheren Integration `audiconnect` stehen auf der [Release-Seite des Upstreams](https://github.com/audiconnect/audi_connect_ha/releases).
 
-## Unveröffentlicht
+## 1.2.0 – 2026-12-01
 
 **Neu**
 - **Ladeprofile:** Ein neues Ladeprofil mit Ladeziel bekommt beim nächsten Abruf seine Entität. Ein Neuladen der Integration ist nicht mehr nötig.
