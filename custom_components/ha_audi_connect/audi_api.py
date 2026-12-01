@@ -4,7 +4,9 @@ import asyncio
 import json
 import logging
 import re
+import time
 from collections import deque
+from email.utils import parsedate_to_datetime
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
@@ -23,6 +25,8 @@ _WRITE_METHODS = frozenset({METH_POST, METH_PUT})
 # 204 No Content, ...). Reads keep treating 204 as "no data" via the caller.
 _MUTATION_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _ERROR_BODY_CHARS = 300
+# A Retry-After longer than this is not believed: it would silence the poll for hours.
+MAX_RETRY_AFTER = 3600
 _VIN_PATTERN = re.compile(r"[A-HJ-NPR-Z0-9]{17}")
 # Request-body keys that carry a secret or a position; matched lower-cased.
 _SECRET_BODY_KEYS = frozenset(
@@ -48,6 +52,30 @@ _SECRET_TEXT = re.compile(
     ),
     re.IGNORECASE,
 )
+
+
+def parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
+    """Seconds to wait from a Retry-After header, or None when it says nothing usable.
+
+    The header is either a number of seconds or an HTTP date. The result is
+    capped at ``MAX_RETRY_AFTER`` and never negative.
+    """
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        seconds = (when - (now or datetime.now(UTC))).total_seconds()
+    if seconds != seconds:  # NaN
+        return None
+    return min(max(seconds, 0.0), float(MAX_RETRY_AFTER))
 
 
 def _redact_secrets(value: Any) -> Any:
@@ -105,6 +133,24 @@ class AudiAPI:
         self.diagnostic_events = deque(maxlen=40)
         # "off", "redacted" or "full": whether, and how, vehicle replies are logged whole.
         self.raw_logging = "off"
+        # time.monotonic() until which Audi asked us to hold back (HTTP 429).
+        self._rate_limited_until = 0.0
+
+    def rate_limit_wait(self) -> float:
+        """Seconds left of the pause Audi asked for with Retry-After, else 0."""
+        return max(0.0, self._rate_limited_until - time.monotonic())
+
+    def _note_rate_limit(self, retry_after: str | None) -> None:
+        seconds = parse_retry_after(retry_after)
+        if seconds:
+            self._rate_limited_until = max(
+                self._rate_limited_until, time.monotonic() + seconds
+            )
+            _LOGGER.warning(
+                "Audi answered 429 Too Many Requests and asked to wait %d seconds; "
+                "polling is paused until then",
+                round(seconds),
+            )
 
     def use_token(self, token: dict[str, Any] | None) -> None:
         self.__token = token
@@ -247,6 +293,8 @@ class AudiAPI:
                         # and should not raise an error.
                         # request should return a tuple indicating the response itself and the
                         # http-status
+                        if response.status == 429:
+                            self._note_rate_limit(response.headers.get("Retry-After"))
                         if response.status != 204:
                             _LOGGER.debug(
                                 "Non-success response: status=%s, reason=%s — will be handled by caller",
@@ -355,4 +403,4 @@ def json_loads(s: str) -> Any:
     return json.loads(s, object_hook=obj_parser)
 
 
-__all__ = ["AudiAPI", "json_loads", "obj_parser"]
+__all__ = ["AudiAPI", "json_loads", "obj_parser", "parse_retry_after"]

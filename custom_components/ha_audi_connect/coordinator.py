@@ -38,14 +38,41 @@ class AudiDataUpdateCoordinator(DataUpdateCoordinator[list[Any]]):
             update_interval=timedelta(minutes=scan_interval),
         )
         self.account = account
+        self._base_interval = timedelta(minutes=scan_interval)
         # A successful cloud poll is NOT a guarantee of new car telemetry.
         self.last_cloud_poll_attempt: datetime | None = None
         self.last_cloud_poll_success: datetime | None = None
         # In how many polls in a row a known device's car was absent from the list.
         self.missing_vin_polls: dict[str, int] = {}
 
+    def _rate_limit_wait(self) -> float:
+        """Seconds Audi asked us to wait (429 with Retry-After), 0 if none."""
+        try:
+            wait = self.account.connection.api.rate_limit_wait()
+        except Exception:  # noqa: BLE001 - never let this break a poll
+            return 0.0
+        return float(wait) if isinstance(wait, (int, float)) else 0.0
+
+    def _pace_next_poll(self) -> None:
+        """Do not schedule the next poll before the wait Audi asked for is over."""
+        wait = self._rate_limit_wait()
+        self.update_interval = max(self._base_interval, timedelta(seconds=wait))
+
     async def _async_update_data(self) -> list[Any]:
+        wait = self._rate_limit_wait()
+        if wait > 0 and self.data is not None:
+            # A refresh asked for inside the pause (a command, the button) would
+            # only draw another 429. Keep what we have.
+            _LOGGER.debug("Skipping the poll: Audi asked to wait %d s", round(wait))
+            self._pace_next_poll()
+            return self.data
         self.last_cloud_poll_attempt = datetime.now(UTC)
+        try:
+            return await self._poll()
+        finally:
+            self._pace_next_poll()
+
+    async def _poll(self) -> list[Any]:
         try:
             result = await self.account.async_refresh_data()
             self.last_cloud_poll_success = datetime.now(UTC)
