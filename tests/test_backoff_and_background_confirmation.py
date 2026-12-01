@@ -121,3 +121,82 @@ def test_unload_cancels_running_confirmations():
         return all(t.cancelled() for t in tasks)
 
     assert asyncio.run(run()) is True
+
+
+# --- coordinator pacing -------------------------------------------------------------
+
+
+def _coordinator(wait, data=None, poll=None):
+    from types import SimpleNamespace as NS
+
+    from custom_components.ha_audi_connect.coordinator import (
+        AudiDataUpdateCoordinator,
+    )
+
+    calls = []
+
+    async def refreshed():
+        calls.append(1)
+        if poll is not None:
+            raise poll
+        return ["fresh"]
+
+    coordinator = AudiDataUpdateCoordinator.__new__(AudiDataUpdateCoordinator)
+    coordinator.account = NS(
+        async_refresh_data=refreshed,
+        connection=NS(api=NS(rate_limit_wait=lambda: wait)),
+    )
+    coordinator.data = data
+    coordinator.last_cloud_poll_attempt = None
+    coordinator.last_cloud_poll_success = None
+    coordinator._base_interval = timedelta(minutes=5)
+    coordinator.update_interval = timedelta(minutes=5)
+    coordinator._update_repair_hints = lambda: None
+
+    async def _no_icons():
+        return None
+
+    coordinator._learn_warning_icons = _no_icons
+    return coordinator, calls
+
+
+def test_a_poll_inside_the_pause_keeps_the_data_and_asks_nothing():
+    coordinator, calls = _coordinator(wait=600, data=["old"])
+    assert asyncio.run(coordinator._async_update_data()) == ["old"]
+    assert calls == []
+    assert coordinator.update_interval == timedelta(seconds=600)
+
+
+def test_the_next_poll_waits_for_the_pause_but_never_less_than_the_interval():
+    coordinator, _ = _coordinator(wait=900, data=None)
+    assert asyncio.run(coordinator._async_update_data()) == ["fresh"]
+    assert coordinator.update_interval == timedelta(seconds=900)
+
+    coordinator, _ = _coordinator(wait=30, data=None)
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(minutes=5)
+
+
+def test_the_interval_returns_to_normal_once_the_pause_is_over():
+    coordinator, _ = _coordinator(wait=900, data=["old"])
+    asyncio.run(coordinator._async_update_data())
+    coordinator.account.connection.api.rate_limit_wait = lambda: 0
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(minutes=5)
+
+
+def test_the_first_poll_is_made_even_in_a_pause():
+    coordinator, calls = _coordinator(wait=600, data=None)
+    assert asyncio.run(coordinator._async_update_data()) == ["fresh"]
+    assert calls == [1]
+
+
+def test_a_failing_poll_still_paces_the_next_one():
+    coordinator, _ = _coordinator(wait=700, data=None, poll=RuntimeError("429"))
+    try:
+        asyncio.run(coordinator._async_update_data())
+    except Exception:
+        pass
+    else:
+        raise AssertionError("the poll should fail")
+    assert coordinator.update_interval == timedelta(seconds=700)

@@ -73,6 +73,7 @@ def test_successful_cloud_poll_does_not_change_aged_vehicle_timestamp():
     coordinator.account = NS(async_refresh_data=refreshed)
     coordinator.last_cloud_poll_attempt = None
     coordinator.last_cloud_poll_success = None
+    coordinator._base_interval = timedelta(minutes=5)
     result = asyncio.run(coordinator._async_update_data())
     assert result == [car]
     assert coordinator.last_cloud_poll_success is not None
@@ -90,6 +91,7 @@ def test_failed_cloud_poll_preserves_old_success_timestamp():
     coordinator.account = NS(async_refresh_data=failed)
     coordinator.last_cloud_poll_attempt = None
     coordinator.last_cloud_poll_success = previous
+    coordinator._base_interval = timedelta(minutes=5)
     try:
         asyncio.run(coordinator._async_update_data())
     except Exception:
