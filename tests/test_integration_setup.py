@@ -276,7 +276,7 @@ def test_a_device_of_an_entry_that_is_not_set_up_can_be_removed():
 def _registering_hass():
     registered = {}
 
-    def register(domain, name, handler, schema=None, **kwargs):
+    def register(domain, name, handler, schema=None, *extra, **kwargs):
         registered[name] = (handler, schema, kwargs)
 
     hass = _hass()

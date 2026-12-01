@@ -37,7 +37,7 @@ class Coordinator:
     def async_add_listener(self, *args, **kwargs):
         return lambda: None
 
-    async def async_request_refresh(self):
+    async def async_refresh(self):
         self.refreshes += 1
         if self.refresh_fails:
             raise RuntimeError("synthetic cloud failure")
