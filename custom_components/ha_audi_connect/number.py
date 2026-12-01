@@ -136,14 +136,32 @@ async def async_setup_entry(
             ),
         )
     ]
-    entities.extend(
-        AudiProfileChargeTarget(
-            runtime_data.coordinator, config_vehicle.vehicle, profile
-        )
-        for config_vehicle in runtime_data.account.config_vehicles
-        for profile in profiles_with_a_target(config_vehicle.vehicle)
-    )
     async_add_entities(entities)
+
+    # Profiles are created in the car or the app at any time. Pick up a new one
+    # with the next poll instead of waiting for a reload of the integration.
+    known_profiles: set[tuple[str, Any]] = set()
+
+    def _add_new_profile_entities() -> None:
+        new: list[NumberEntity] = []
+        for config_vehicle in runtime_data.account.config_vehicles:
+            vehicle = config_vehicle.vehicle
+            for profile in profiles_with_a_target(vehicle):
+                key = (vehicle.vin, profile["id"])
+                if key not in known_profiles:
+                    known_profiles.add(key)
+                    new.append(
+                        AudiProfileChargeTarget(
+                            runtime_data.coordinator, vehicle, profile
+                        )
+                    )
+        if new:
+            async_add_entities(new)
+
+    _add_new_profile_entities()
+    config_entry.async_on_unload(
+        runtime_data.coordinator.async_add_listener(_add_new_profile_entities)
+    )
 
 
 class AudiChargeTargetEntity(AssumedValueMixin, AudiEntity, NumberEntity):
