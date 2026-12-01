@@ -45,7 +45,9 @@ def _hass(*entries):
             async_update_entry=_update_entry,
             async_unload_platforms=AsyncMock(return_value=True),
             async_reload=AsyncMock(),
-        )
+        ),
+        # What the admin wrapper of Home Assistant calls to run the real handler.
+        async_run_hass_job=lambda job, *args: job.target(*args),
     )
 
 
