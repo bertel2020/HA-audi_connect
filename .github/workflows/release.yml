@@ -29,6 +29,21 @@ jobs:
         uses: jossef/action-semantic-release-info@277fc891fc5ac40ed0e8d6bf59a0e24a25dfdeac # v3.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Build the release notes with the support footer
+        if: ${{steps.semantic_release_info.outputs.version != ''}}
+        env:
+          VERSION: ${{ steps.semantic_release_info.outputs.version }}
+          NOTES: ${{ steps.semantic_release_info.outputs.notes }}
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## " v " ") == 1 { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          printf '\n%s\n' "$NOTES" >> "$RUNNER_TEMP/release-notes.md"
+          cat .github/release-footer.md >> "$RUNNER_TEMP/release-notes.md"
+
+          python3 .github/check_release.py "$VERSION" --notes "$RUNNER_TEMP/release-notes.md"
       - name: Update Version and Commit
         if: ${{steps.semantic_release_info.outputs.version != ''}}
         env:
@@ -49,14 +64,6 @@ jobs:
         with:
           github_token: ${{ github.token }}
           tags: true
-
-      - name: Build the release notes with the support footer
-        if: ${{steps.semantic_release_info.outputs.version != ''}}
-        env:
-          NOTES: ${{ steps.semantic_release_info.outputs.notes }}
-        run: |
-          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes.md"
-          cat .github/release-footer.md >> "$RUNNER_TEMP/release-notes.md"
 
       - name: Build the HACS ZIP
         if: ${{steps.semantic_release_info.outputs.version != ''}}
